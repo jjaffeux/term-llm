@@ -2,7 +2,9 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { useStore } from '../app/context';
 
-const carriesFiles = (event: DragEvent) => Boolean(event.dataTransfer?.types.includes('Files'));
+/** The transfer of a drag that carries files; null for text and link drags. */
+const fileTransfer = (event: DragEvent) =>
+  event.dataTransfer?.types.includes('Files') ? event.dataTransfer : null;
 
 /** The chat column. Files dropped anywhere on it attach to the composer's draft. */
 export function ChatPane({ children }: { children: ComponentChildren }) {
@@ -10,11 +12,12 @@ export function ChatPane({ children }: { children: ComponentChildren }) {
   const [dragging, setDragging] = useState(false);
   const canAttach = store.composer.attachmentsAllowed.value;
   const trackFiles = (event: DragEvent) => {
-    if (!carriesFiles(event)) return;
+    const transfer = fileTransfer(event);
+    if (!transfer) return;
     // Claim the drag even when attaching is off, or the browser opens the file.
     event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = canAttach ? 'copy' : 'none';
-    setDragging(canAttach);
+    transfer.dropEffect = canAttach ? 'copy' : 'none';
+    setDragging(true);
   };
   return (
     <main
@@ -22,19 +25,25 @@ export function ChatPane({ children }: { children: ComponentChildren }) {
       id="appMain"
       onDragEnter={trackFiles}
       onDragOver={trackFiles}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
-      }}
       onDrop={(event) => {
         setDragging(false);
-        if (!carriesFiles(event)) return;
+        const transfer = fileTransfer(event);
+        if (!transfer) return;
         event.preventDefault();
-        if (canAttach && event.dataTransfer) store.addAttachments(event.dataTransfer.files);
+        store.addAttachments(transfer.files);
       }}
     >
       {children}
       {dragging && canAttach && (
-        <div class="drop-overlay" role="status">
+        // Once shown, the overlay is the only drag target, so leaving it is
+        // leaving the chat. relatedTarget cannot tell: Safari leaves it null.
+        // Pointer moves pause during a drag, so one here means it ended unseen.
+        <div
+          class="drop-overlay"
+          role="status"
+          onDragLeave={() => setDragging(false)}
+          onPointerMove={() => setDragging(false)}
+        >
           <span class="drop-overlay-label">Drop files here</span>
         </div>
       )}
