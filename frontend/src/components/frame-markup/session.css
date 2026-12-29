@@ -24,6 +24,10 @@
   z-index: var(--z-local-control);
 }
 
+.message-body:has(.frame-markup-host) {
+  overflow-x: clip;
+}
+
 .frame-markup-inline[data-frame-markup-hidden] {
   width: 100%;
   vertical-align: top;

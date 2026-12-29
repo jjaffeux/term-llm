@@ -1190,6 +1190,21 @@ for (const uploadRefs of [false, true]) {
   });
 }
 
+test('keeps the inline toolbar in view above a tall message', async ({ page }) => {
+  const { composer } = await openFixture(page);
+  await composer.fill('One more line\n'.repeat(12));
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 520 });
+  await page.getByRole('button', { name: 'Mark up image', exact: true }).click();
+  const editor = page.getByRole('region', { name: 'Mark up frame' });
+  const toolbar = editor.locator('.frame-markup-tools');
+  await editor.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+  await expect(toolbar).toBeInViewport({ ratio: 1 });
+  await editor.getByRole('button', { name: 'Shape: arrow', exact: true }).click();
+  await expect(editor.getByRole('button', { name: 'Draw line', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+});
+
 test('comments on the paused frame of an inline video', async ({ page }) => {
   const { sends } = await openFixture(page, { kind: 'video' });
   const video = page.getByLabel(videoLabel, { exact: true });

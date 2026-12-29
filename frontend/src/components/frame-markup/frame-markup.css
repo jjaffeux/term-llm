@@ -15,14 +15,15 @@
 
 .frame-markup-body {
   position: relative;
-  display: grid;
-  grid-template: 'name zoom' 'stage stage' 'tools tools' / minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   row-gap: 0.5rem;
 }
 
 .frame-markup-name {
-  grid-area: name;
+  flex: 1 1 0;
+  min-width: 0;
   overflow: hidden;
   color: var(--text-muted);
   text-overflow: ellipsis;
@@ -73,8 +74,9 @@
 }
 
 .frame-markup-stage {
-  grid-area: stage;
+  order: 1;
   display: flex;
+  width: 100%;
   max-height: var(--markup-stage-height);
   overflow: auto;
   overscroll-behavior: contain;
@@ -233,8 +235,11 @@
 }
 
 .frame-markup-tools {
-  grid-area: tools;
-  justify-self: center;
+  order: 2;
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-local-control, 1);
+  margin-inline: auto;
   display: flex;
   align-items: center;
   gap: 0.125rem;
@@ -265,7 +270,7 @@
 .frame-markup-zoom {
   display: flex;
   align-items: center;
-  grid-area: zoom;
+  margin-inline-start: auto;
   font-variant-numeric: tabular-nums;
 }
 
