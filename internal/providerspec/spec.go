@@ -73,9 +73,10 @@ type Spec struct {
 	// ModelListFreshSeconds overrides how long the web server reuses a listing,
 	// for providers whose models change outside term-llm.
 	ModelListFreshSeconds int
-	// ShowListedModelNames is for providers whose model IDs do not say which
-	// version they select.
+	// ShowListedModelNames shows the provider's own model names in web pickers.
 	ShowListedModelNames bool
+	// ListedInPickerOrder keeps the provider's order instead of the bundled one.
+	ListedInPickerOrder bool
 	// FixedToolBridge marks CLI-backed providers whose tool set is fixed by an
 	// external bridge (tool discovery cannot add or remove tools).
 	FixedToolBridge bool
@@ -293,7 +294,7 @@ var specs = []Spec{
 		Credential:  CredentialAPIKey, APIKeyEnv: "OPENAI_API_KEY",
 	},
 	{
-		Name: "chatgpt", ModelListTimeoutSeconds: 30, CredentialLabel: "ChatGPT OAuth (interactive)", Type: TypeChatGPT, HeaderPolicy: HeaderPolicyHTTP, ModelListing: ModelListingChatGPT, Availability: AvailabilityChatGPT, Wizard: WizardSpec{Order: 2, Label: "ChatGPT (Codex) - ChatGPT OAuth", Hint: "run 'term-llm auth login chatgpt' to sign in", Bootstrap: true}, ConfigDefault: true, ShowInConfig: true, ResetTemplate: true,
+		Name: "chatgpt", ModelListTimeoutSeconds: 30, ModelListFreshSeconds: 30, ShowListedModelNames: true, ListedInPickerOrder: true, CredentialLabel: "ChatGPT OAuth (interactive)", Type: TypeChatGPT, HeaderPolicy: HeaderPolicyHTTP, ModelListing: ModelListingChatGPT, Availability: AvailabilityChatGPT, Wizard: WizardSpec{Order: 2, Label: "ChatGPT (Codex) - ChatGPT OAuth", Hint: "run 'term-llm auth login chatgpt' to sign in", Bootstrap: true}, ConfigDefault: true, ShowInConfig: true, ResetTemplate: true,
 		Defaults:    []DefaultField{{"model", "gpt-6.1-sol-medium"}, {"fast_model", "gpt-6-luna"}, {"use_websocket", true}},
 		Description: "ChatGPT via native OAuth (ChatGPT Plus/Pro subscription)",
 		Credential:  CredentialOAuth, Setup: "run term-llm auth login chatgpt",

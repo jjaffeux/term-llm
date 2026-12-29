@@ -32,6 +32,8 @@ import (
 	"github.com/term-llm/term-llm/internal/session"
 	"github.com/term-llm/term-llm/internal/skills"
 	"github.com/term-llm/term-llm/internal/tools"
+
+	"golang.org/x/sync/singleflight"
 )
 
 type serveServer struct {
@@ -76,6 +78,7 @@ type serveServer struct {
 	modelsMu                 sync.Mutex
 	modelsProviders          map[string]core.Provider // keyed by provider name
 	modelsCache              modelcatalog.RowCache
+	modelsRefresh            singleflight.Group
 	responseToSession        sync.Map // response_id (string) → session_id (string)
 	sessionToResponse        sync.Map // session_id (string) → latest response_id (string)
 	restoringWebRuns         bool

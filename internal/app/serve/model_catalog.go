@@ -9,9 +9,12 @@ import (
 
 	"github.com/term-llm/term-llm/internal/app/runtime"
 	"github.com/term-llm/term-llm/internal/app/serve/modelcatalog"
+	"github.com/term-llm/term-llm/internal/config"
 	"github.com/term-llm/term-llm/internal/llm"
 	"github.com/term-llm/term-llm/internal/llm/core"
 )
+
+var errModelsNeedSignIn = errors.New("sign in to list this provider's models")
 
 func (s *serveServer) listModels(ctx context.Context, queryProvider string, fallback bool) ([]core.ModelInfo, string, error) {
 	if queryProvider == "" {
@@ -36,6 +39,12 @@ func (s *serveServer) listModels(ctx context.Context, queryProvider string, fall
 		return models, queryProvider, nil
 	}
 	provider, effectiveName, err := s.getModelsProvider(queryProvider)
+	if errors.Is(err, errModelsNeedSignIn) {
+		if !fallback {
+			return nil, queryProvider, nil
+		}
+		return llm.LocalDiscoveryModels(s.cfgRef, queryProvider), queryProvider, nil
+	}
 	if err != nil {
 		return nil, "", err
 	}
@@ -50,13 +59,26 @@ func (s *serveServer) listModels(ctx context.Context, queryProvider string, fall
 		if !ok {
 			return nil, llm.ErrListModelsUnsupported
 		}
-		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		defer cancel()
-		listed, err := lister.ListModels(ctx)
-		if err == nil {
-			err = ctx.Err()
+		// Concurrent requests share one listing, which outlives a request that
+		// gives up on it.
+		listing := s.modelsRefresh.DoChan(effectiveName, func() (any, error) {
+			ctx, stop := s.contextWithShutdown(context.WithoutCancel(ctx))
+			defer stop()
+			ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+			defer cancel()
+			listed, err := lister.ListModels(ctx)
+			if err == nil {
+				err = ctx.Err()
+			}
+			return listed, err
+		})
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case result := <-listing:
+			listed, _ := result.Val.([]core.ModelInfo)
+			return listed, result.Err
 		}
-		return listed, err
 	})
 	if fallback && len(models) == 0 {
 		models = llm.LocalDiscoveryModels(s.cfgRef, effectiveName)
@@ -107,6 +129,19 @@ func (s *serveServer) setCachedModelsForProvider(name string, models []core.Mode
 	s.modelsCache.Store(name, models, time.Now(), modelcatalog.FreshFor(s.cfgRef, name))
 }
 
+// modelsNeedSignIn keeps a model listing from starting an interactive login.
+func (s *serveServer) modelsNeedSignIn(name string) bool {
+	pc := s.cfgRef.Providers[name]
+	kind := config.InferProviderType(name, pc.Type)
+	switch kind {
+	case config.ProviderTypeChatGPT, config.ProviderTypeGrok, config.ProviderTypeCopilot:
+		return llm.ProviderUnavailableError(s.cfgRef, name) == nil &&
+			!llm.UsesDelegatedModelCatalog(s.cfgRef, name) &&
+			!llm.ProviderHasLocalCredentials(string(kind))
+	}
+	return false
+}
+
 func (s *serveServer) getModelsProvider(name string) (core.Provider, string, error) {
 	s.modelsMu.Lock()
 	defer s.modelsMu.Unlock()
@@ -120,6 +155,9 @@ func (s *serveServer) getModelsProvider(name string) (core.Provider, string, err
 	}
 	if p := s.modelsProviders[name]; p != nil {
 		return p, name, nil
+	}
+	if s.modelsNeedSignIn(name) {
+		return nil, "", errModelsNeedSignIn
 	}
 
 	// Listing is discovery, not inference. A restricted provider can be

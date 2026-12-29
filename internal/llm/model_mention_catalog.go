@@ -6,6 +6,8 @@ import (
 
 	"github.com/term-llm/term-llm/internal/config"
 	"github.com/term-llm/term-llm/internal/llm/core"
+	"github.com/term-llm/term-llm/internal/llm/providers/responsesproviders"
+	"github.com/term-llm/term-llm/internal/providerspec"
 )
 
 // LocalDiscoveryModels returns configured and cached model facts without live discovery.
@@ -17,6 +19,9 @@ func LocalDiscoveryModels(cfg *config.Config, provider string) []core.ModelInfo 
 	var models []core.ModelInfo
 	cached, scoped := scopedDiscoveryCatalog(cfg, provider)
 	models = append(models, cached...)
+	if !scoped && config.InferProviderType(provider, pc.Type) == config.ProviderTypeChatGPT {
+		models = append(models, responsesproviders.OfflineChatGPTModels(provider)...)
+	}
 	if cfg != nil {
 		pc := cfg.Providers[provider]
 		models = appendDiscoveryIDs(models, pc.Models)
@@ -71,12 +76,27 @@ func DiscoveryModelCatalog(cfg *config.Config, provider string, raw []core.Model
 	}
 	check := providerModelCheck(cfg, provider)
 	ordered := make([]core.ModelInfo, 0, len(kept))
-	for _, id := range SortModelIDsByPopularity(provider, defaultModel, kept) {
+	if spec, ok := providerspec.ByType(config.InferProviderType(provider, providerConfigForCompletion(provider, false, cfg).Type)); ok && spec.ListedInPickerOrder {
+		kept = append([]string{defaultModel}, slices.DeleteFunc(kept, func(id string) bool { return id == defaultModel })...)
+	} else {
+		kept = SortModelIDsByPopularity(provider, defaultModel, kept)
+	}
+	for _, id := range kept {
 		if model, ok := byID[id]; ok {
 			ordered = append(ordered, discoveryModelFacts(cfg, provider, model, check, split, scoped, curated))
 		}
 	}
 	return ordered
+}
+
+// PickerModelIDs folds effort variants into their base models.
+func PickerModelIDs(cfg *config.Config, provider string, ids []string) []string {
+	models := DiscoveryModelCatalog(cfg, provider, appendDiscoveryIDs(nil, ids))
+	bases := make([]string, len(models))
+	for i, model := range models {
+		bases[i] = model.ID
+	}
+	return bases
 }
 
 func discoveryModelBase(cfg *config.Config, provider, id string, split func(string) (string, string)) string {
