@@ -1045,7 +1045,7 @@ export function Sidebar() {
                 aria-label={newChatHasDraft ? newChatLabel : undefined}
                 onClick={newChat}
               >
-                <Icon class="sidebar-action-icon" name="edit" />
+                <Icon class="sidebar-action-icon" name="compose" />
                 <span>New chat</span>
                 {newChatHasDraft && <span class="new-chat-draft-dot" aria-hidden="true" />}
               </button>

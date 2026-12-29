@@ -28,6 +28,7 @@ export type IconName =
   | 'close'
   | 'code'
   | 'compact'
+  | 'compose'
   | 'copy'
   | 'diff'
   | 'dock-bottom'
