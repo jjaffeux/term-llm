@@ -164,20 +164,6 @@ func CachedDelegatedClaudeBinModels(root string) ([]core.ModelInfo, bool, error)
 	return readClaudeModelCache(key)
 }
 
-// GetCachedClaudeBinModels returns the last live model list fetched from
-// Claude Code. It never spawns claude, so it is safe for shell completion and
-// provider pickers. Run `term-llm models --provider claude-bin` to refresh it.
-func GetCachedClaudeBinModels() []string {
-	models := GetCachedClaudeBinModelInfos()
-	ids := make([]string, 0, len(models))
-	for _, m := range models {
-		if m.ID != "" {
-			ids = append(ids, m.ID)
-		}
-	}
-	return ids
-}
-
 // GetCachedClaudeBinModelInfos returns the local (non-proxied) Claude Code
 // catalog. Stale entries are preferable to the curated fallback.
 func GetCachedClaudeBinModelInfos() []core.ModelInfo {

@@ -2432,13 +2432,7 @@ func (s *serveServer) handleProviders(w http.ResponseWriter, r *http.Request) {
 	providers := s.offeredProviders()
 	items := make([]map[string]any, 0, len(providers))
 	for _, p := range providers {
-		models := p.Models
-		if models == nil {
-			models = []string{}
-		}
-		if p.Type == string(config.ProviderTypeChatGPT) {
-			models = llm.PickerModelIDs(s.cfgRef, p.Name)
-		}
+		models := llm.PickerModelIDs(s.cfgRef, p.Name)
 		defaultModel := ""
 		serviceTier := ""
 		if pc, ok := s.cfgRef.Providers[p.Name]; ok {

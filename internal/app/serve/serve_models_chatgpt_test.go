@@ -2,6 +2,7 @@ package serve
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -11,6 +12,7 @@ import (
 	"github.com/term-llm/term-llm/internal/app/serve/modelcatalog"
 	"github.com/term-llm/term-llm/internal/config"
 	"github.com/term-llm/term-llm/internal/credentials"
+	"github.com/term-llm/term-llm/internal/llm"
 	"github.com/term-llm/term-llm/internal/llm/core"
 	"github.com/term-llm/term-llm/internal/testutil/must"
 )
@@ -107,5 +109,20 @@ func TestHiddenModelStaysListedWhenConfigured(t *testing.T) {
 		if !slices.ContainsFunc(rows, func(row map[string]any) bool { return row["id"] == "codex-auto-review" }) {
 			t.Errorf("%s: the configured hidden model is missing from %v", name, rows)
 		}
+	}
+}
+
+func TestListingWithARejectedLoginNeverPrompts(t *testing.T) {
+	isolateChatGPT(t)
+	must.NoErr(t, credentials.SaveCopilotCredentials(&credentials.CopilotCredentials{AccessToken: "test", ExpiresAt: 1}))
+	cfg := &config.Config{Providers: map[string]config.ProviderConfig{"copilot": {Model: "gpt-5.5"}}}
+	s := &serveServer{cfgRef: cfg, shutdownCh: make(chan struct{})}
+	if _, _, err := s.getModelsProvider("copilot"); !errors.Is(err, llm.ErrSignInRequired) {
+		t.Fatalf("expired login error = %v, want sign in required", err)
+	}
+	models, _, err := s.listModels(t.Context(), "copilot", true)
+	must.NoErr(t, err, "listing with an expired login")
+	if !slices.ContainsFunc(models, func(m core.ModelInfo) bool { return m.ID == "gpt-5.5" }) {
+		t.Errorf("models = %+v, want the configured model", models)
 	}
 }

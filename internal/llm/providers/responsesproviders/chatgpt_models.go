@@ -167,20 +167,6 @@ func RefreshDirectChatGPTModelsIfStale(ctx context.Context) error {
 	return err
 }
 
-// GetCachedChatGPTModels returns model IDs from the last authenticated catalog.
-// It performs no network requests; callers can use the curated catalog when nil.
-func GetCachedChatGPTModels() []string {
-	models, _, err := CachedChatGPTModels()
-	if err != nil || len(models) == 0 {
-		return nil
-	}
-	ids := make([]string, 0, len(models))
-	for _, model := range models {
-		ids = append(ids, model.ID)
-	}
-	return ids
-}
-
 // ListModels returns ChatGPT Codex backend model metadata, including service tiers.
 func (p *ChatGPTProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 	models, _, err := p.ListModelsWithFreshness(ctx)

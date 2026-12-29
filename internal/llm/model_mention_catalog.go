@@ -6,7 +6,6 @@ import (
 
 	"github.com/term-llm/term-llm/internal/config"
 	"github.com/term-llm/term-llm/internal/llm/core"
-	"github.com/term-llm/term-llm/internal/llm/providers/responsesproviders"
 	"github.com/term-llm/term-llm/internal/providerspec"
 )
 
@@ -19,17 +18,15 @@ func LocalDiscoveryModels(cfg *config.Config, provider string) []core.ModelInfo 
 	var models []core.ModelInfo
 	cached, scoped := scopedDiscoveryCatalog(cfg, provider)
 	models = append(models, cached...)
-	if !scoped && config.InferProviderType(provider, pc.Type) == config.ProviderTypeChatGPT {
-		models = append(models, responsesproviders.OfflineChatGPTModels(provider)...)
+	if !scoped {
+		models = append(models, resolveSavedProviderModels(provider)...)
 	}
 	if cfg != nil {
 		pc := cfg.Providers[provider]
 		models = appendDiscoveryIDs(models, pc.Models)
 		models = appendDiscoveryIDs(models, []string{pc.Model})
 	}
-	if !scoped {
-		models = appendDiscoveryIDs(models, ResolveProviderModelIDs(provider))
-	} else if len(cached) == 0 && len(pc.Models) == 0 {
+	if scoped && len(cached) == 0 && len(pc.Models) == 0 {
 		models = append(models, curatedScopedDiscoveryFacts(cfg, provider)...)
 	}
 	return models
@@ -78,17 +75,21 @@ func DiscoveryModelCatalog(cfg *config.Config, provider string, raw []core.Model
 	kept = slices.DeleteFunc(kept, func(id string) bool { return byID[id].Hidden && id != defaultModel && !restricted })
 	check := providerModelCheck(cfg, provider)
 	ordered := make([]core.ModelInfo, 0, len(kept))
-	if spec, ok := providerspec.ByType(config.InferProviderType(provider, providerConfigForCompletion(provider, false, cfg).Type)); ok && spec.ListedInPickerOrder {
-		kept = append([]string{defaultModel}, slices.DeleteFunc(kept, func(id string) bool { return id == defaultModel })...)
-	} else {
-		kept = SortModelIDsByPopularity(provider, defaultModel, kept)
+	if !ProviderSpec(cfg, provider).ListedInPickerOrder {
+		kept = SortModelIDsByPopularity(provider, "", kept)
 	}
-	for _, id := range kept {
+	for _, id := range defaultModelFirst(defaultModel, kept) {
 		if model, ok := byID[id]; ok {
 			ordered = append(ordered, discoveryModelFacts(cfg, provider, model, check, split, scoped, curated))
 		}
 	}
 	return ordered
+}
+
+// ProviderSpec returns the built-in definition behind a configured provider.
+func ProviderSpec(cfg *config.Config, provider string) providerspec.Spec {
+	spec, _ := providerspec.ByType(config.InferProviderType(provider, providerConfigForCompletion(provider, false, cfg).Type))
+	return spec
 }
 
 // PickerModelIDs lists the models a picker can show before a live listing.

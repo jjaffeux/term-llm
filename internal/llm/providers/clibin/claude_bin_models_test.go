@@ -92,7 +92,7 @@ func TestClaudeBinListModelsCachesCatalog(t *testing.T) {
 	if calls != 1 {
 		t.Fatalf("model command calls = %d, want 1", calls)
 	}
-	if ids := GetCachedClaudeBinModels(); !containsModelID(ids, "claude-mythos-5-1") {
+	if ids := modelIDs(GetCachedClaudeBinModelInfos()); !containsModelID(ids, "claude-mythos-5-1") {
 		t.Fatalf("cached models = %v, want claude-mythos-5-1", ids)
 	}
 	for _, m := range GetCachedClaudeBinModelInfos() {
@@ -138,13 +138,13 @@ func TestClaudeBinListModelsSupplementsProxiedPicker(t *testing.T) {
 				t.Fatal("picker metadata was not retained")
 			}
 			if tc.root == "" {
-				if !slices.Equal(GetCachedClaudeBinModels(), tc.wantIDs) {
+				if !slices.Equal(modelIDs(GetCachedClaudeBinModelInfos()), tc.wantIDs) {
 					t.Fatal("local picker was not cached")
 				}
 				return
 			}
 			cached, fresh, err := CachedDelegatedClaudeBinModels(tc.root)
-			if err != nil || len(GetCachedClaudeBinModels()) != 0 {
+			if err != nil || len(modelIDs(GetCachedClaudeBinModelInfos())) != 0 {
 				t.Fatalf("route cache error or leaked local entries: %v", err)
 			}
 			if tc.catalogErr != nil && (len(cached) != 0 || fresh) || tc.catalogErr == nil && (!slices.Equal(modelIDs(cached), tc.wantIDs) || !fresh) {
@@ -193,7 +193,7 @@ func TestClaudeBinProxyCatalogFailurePreservesCacheAndScopesBackoff(t *testing.T
 	if err != nil || !fresh || !slices.Equal(modelIDs(bModels), []string{"opus", "claude-route-b"}) || calls[b.Root] != 1 {
 		t.Fatalf("route B was blocked by another scope's cache or backoff: %v, fresh=%t, calls=%v, err=%v", modelIDs(bModels), fresh, calls, err)
 	}
-	if local := GetCachedClaudeBinModels(); !slices.Equal(local, []string{"claude-local"}) {
+	if local := modelIDs(GetCachedClaudeBinModelInfos()); !slices.Equal(local, []string{"claude-local"}) {
 		t.Fatalf("proxy models replaced local models: %v", local)
 	}
 	otherCaller := a
@@ -231,7 +231,7 @@ func TestClaudeBinListModelsCommandFailure(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "executable file not found") {
 		t.Fatalf("err = %v, want command error", err)
 	}
-	if ids := GetCachedClaudeBinModels(); len(ids) != 0 {
+	if ids := modelIDs(GetCachedClaudeBinModelInfos()); len(ids) != 0 {
 		t.Fatalf("failed listing cached %v", ids)
 	}
 }
@@ -450,7 +450,7 @@ func TestClaudeBinUnavailableModelIsListedButNotCached(t *testing.T) {
 	if i < 0 || models[i].UnavailableReason != reason {
 		t.Fatalf("models = %+v, want claude-opus-5-6 unavailable: %s", models, reason)
 	}
-	if ids := GetCachedClaudeBinModels(); !slices.Equal(ids, []string{"opus"}) {
+	if ids := modelIDs(GetCachedClaudeBinModelInfos()); !slices.Equal(ids, []string{"opus"}) {
 		t.Fatalf("cached models = %v, want only opus", ids)
 	}
 }

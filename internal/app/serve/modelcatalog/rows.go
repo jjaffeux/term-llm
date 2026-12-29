@@ -13,7 +13,7 @@ import (
 func Rows(cfg *config.Config, provider string, models []core.ModelInfo) []map[string]any {
 	models = llm.DiscoveryModelCatalog(cfg, provider, models)
 
-	showNames := providerSpec(cfg, provider).ShowListedModelNames
+	showNames := llm.ProviderSpec(cfg, provider).ShowListedModelNames
 	items := make([]map[string]any, 0, len(models))
 	for _, m := range models {
 		id := m.ID
