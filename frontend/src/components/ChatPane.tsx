@@ -35,13 +35,13 @@ export function ChatPane({ children }: { children: ComponentChildren }) {
     >
       {children}
       {dragging && canAttach && (
-        // Once shown, the overlay is the only drag target, so leaving it is
-        // leaving the chat. relatedTarget cannot tell: Safari leaves it null.
-        // Pointer moves pause during a drag, so one here means it ended unseen.
         <div
           class="drop-overlay"
           role="status"
+          // The overlay covers the whole chat, so leaving it means leaving the chat.
           onDragLeave={() => setDragging(false)}
+          // Browsers send no pointer moves during a drag. If one arrives, the drag
+          // is over and we missed its end, so hide the overlay.
           onPointerMove={() => setDragging(false)}
         >
           <span class="drop-overlay-label">Drop files here</span>
