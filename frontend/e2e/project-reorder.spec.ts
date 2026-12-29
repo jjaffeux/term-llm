@@ -601,3 +601,23 @@ test('New chat has the same hover box as a chat row', async ({ page }, testInfo)
   const row = projectGroup(page, 'prj-beta').locator('.session-btn').first();
   expect(await hovered(page.locator('#newChatBtn'))).toEqual(await hovered(row));
 });
+
+test('the last chat scrolls clear of the fade above the view switch', async ({
+  page,
+}, testInfo) => {
+  await openApp(page);
+  if (testInfo.project.name === 'mobile') await page.locator('.mobile-menu').click();
+  const last = page.locator('#sessionGroups .session-row').last();
+  await expect(last).toBeVisible();
+  const gap = () =>
+    page.evaluate(() => {
+      const scroller = document.querySelector('.sidebar-content')!;
+      scroller.scrollTop = scroller.scrollHeight;
+      const footer = document.querySelector('.sidebar-view-footer')!;
+      const rows = document.querySelectorAll('#sessionGroups .session-row');
+      const fade = parseFloat(getComputedStyle(footer, '::before').height);
+      const bottom = rows[rows.length - 1].getBoundingClientRect().bottom;
+      return footer.getBoundingClientRect().top - fade - bottom;
+    });
+  await expect.poll(gap).toBeGreaterThanOrEqual(0);
+});

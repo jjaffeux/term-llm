@@ -1,10 +1,19 @@
 /* Session list, groups and per-session menus. */
 
 .sidebar-view-footer {
+  position: relative;
   flex: 0 0 auto;
-  padding: 0.5rem var(--sidebar-edge) calc(0.6rem + var(--safe-bottom));
-  border-top: 1px solid var(--border);
+  padding: 0.25rem var(--sidebar-edge) calc(0.6rem + var(--safe-bottom));
   background: var(--surface);
+}
+
+.sidebar-view-footer::before {
+  position: absolute;
+  inset: auto 0 100%;
+  height: 2rem;
+  background: linear-gradient(to top, var(--surface), transparent);
+  pointer-events: none;
+  content: '';
 }
 
 .sidebar-view-switch {
@@ -83,8 +92,7 @@
 }
 
 .session-groups {
-  overflow: visible;
-  min-height: 0;
+  flex: none;
   padding: 0.25rem 0;
 }
 

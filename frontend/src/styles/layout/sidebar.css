@@ -175,7 +175,7 @@
   flex-direction: column;
   overflow-y: auto;
   overflow-anchor: none;
-  padding: 0.45rem 0 0.75rem;
+  padding: 0.45rem 0 2rem;
 }
 
 .sidebar-actions {
