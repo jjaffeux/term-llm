@@ -2437,7 +2437,7 @@ func (s *serveServer) handleProviders(w http.ResponseWriter, r *http.Request) {
 			models = []string{}
 		}
 		if p.Type == string(config.ProviderTypeChatGPT) {
-			models = llm.PickerModelIDs(s.cfgRef, p.Name, models)
+			models = llm.PickerModelIDs(s.cfgRef, p.Name)
 		}
 		defaultModel := ""
 		serviceTier := ""

@@ -30,12 +30,12 @@ func TestChatGPTListingKeepsServiceOrderNamesAndHiddenFlag(t *testing.T) {
 		var got []string
 		for _, model := range models {
 			name := model.DisplayName
-			if model.OtherVersion {
-				name += " (other)"
+			if model.Hidden {
+				name += " (hidden)"
 			}
 			got = append(got, name)
 		}
-		if want := []string{"GPT-6.1 Terra", "GPT-6.1 Sol", "Codex Auto Review (other)"}; !slices.Equal(got, want) {
+		if want := []string{"GPT-6.1 Terra", "GPT-6.1 Sol", "Codex Auto Review (hidden)"}; !slices.Equal(got, want) {
 			t.Errorf("%s = %q, want %q", source, got, want)
 		}
 	}

@@ -74,6 +74,8 @@ func DiscoveryModelCatalog(cfg *config.Config, provider string, raw []core.Model
 	if cfg != nil {
 		defaultModel = discoveryModelBase(cfg, provider, strings.TrimSpace(cfg.Providers[provider].Model), split)
 	}
+	restricted := providerModelsRestricted(cfg, provider)
+	kept = slices.DeleteFunc(kept, func(id string) bool { return byID[id].Hidden && id != defaultModel && !restricted })
 	check := providerModelCheck(cfg, provider)
 	ordered := make([]core.ModelInfo, 0, len(kept))
 	if spec, ok := providerspec.ByType(config.InferProviderType(provider, providerConfigForCompletion(provider, false, cfg).Type)); ok && spec.ListedInPickerOrder {
@@ -89,9 +91,9 @@ func DiscoveryModelCatalog(cfg *config.Config, provider string, raw []core.Model
 	return ordered
 }
 
-// PickerModelIDs folds effort variants into their base models.
-func PickerModelIDs(cfg *config.Config, provider string, ids []string) []string {
-	models := DiscoveryModelCatalog(cfg, provider, appendDiscoveryIDs(nil, ids))
+// PickerModelIDs lists the models a picker can show before a live listing.
+func PickerModelIDs(cfg *config.Config, provider string) []string {
+	models := DiscoveryModelCatalog(cfg, provider, LocalDiscoveryModels(cfg, provider))
 	bases := make([]string, len(models))
 	for i, model := range models {
 		bases[i] = model.ID

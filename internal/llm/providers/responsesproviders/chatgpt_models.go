@@ -345,7 +345,7 @@ func (m chatGPTModelInfo) toModelInfo() ModelInfo {
 		InputModalities:        slices.Clone(m.InputModalities),
 		ID:                     id,
 		DisplayName:            chatGPTModelName(firstNonEmpty(m.DisplayName, m.Title, m.Name)),
-		OtherVersion:           m.Visibility != "" && m.Visibility != "list",
+		Hidden:                 m.Visibility != "" && m.Visibility != "list",
 		InputLimit:             inputLimit,
 		BackendContext:         firstNonZero(m.ContextWindow, m.MaxContextWindow),
 		MaxContext:             firstNonZero(m.MaxInputTokens, m.InputTokenLimit, m.MaxContextWindow),

@@ -469,6 +469,7 @@ type ModelInfo struct {
 	DisplayName            string             `json:"display_name,omitempty"`
 	UnavailableReason      string             `json:"unavailable_reason,omitempty"`
 	OtherVersion           bool               `json:"other_version,omitempty"` // The provider keeps this model out of its main list.
+	Hidden                 bool               `json:"hidden,omitempty"`        // Selectable by ID, but left out of pickers.
 	Created                int64              `json:"created,omitempty"`
 	OwnedBy                string             `json:"owned_by,omitempty"`
 	InputLimit             int                `json:"input_limit,omitempty"`        // Max input tokens (0 = unknown)

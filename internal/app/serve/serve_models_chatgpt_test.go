@@ -53,7 +53,7 @@ func (p *orderedModelLister) ListModels(ctx context.Context) ([]core.ModelInfo, 
 	p.calls.Add(1)
 	select {
 	case <-p.release:
-		return []core.ModelInfo{{ID: "gpt-9-new"}, {ID: "gpt-6-luna"}, {ID: "gpt-6.1-sol"}}, nil
+		return []core.ModelInfo{{ID: "gpt-9-new"}, {ID: "codex-auto-review", Hidden: true}, {ID: "gpt-6-luna"}, {ID: "gpt-6.1-sol"}}, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -94,4 +94,18 @@ func TestConcurrentChatGPTListingsShareOneRequest(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestHiddenModelStaysListedWhenConfigured(t *testing.T) {
+	hidden := []core.ModelInfo{{ID: "gpt-6-luna"}, {ID: "codex-auto-review", Hidden: true}}
+	for name, pc := range map[string]config.ProviderConfig{
+		"default":       {Model: "codex-auto-review"},
+		"allowed model": {AllowedModels: []string{"codex-auto-review"}},
+	} {
+		cfg := &config.Config{Providers: map[string]config.ProviderConfig{"chatgpt": pc}}
+		rows := modelcatalog.Rows(cfg, "chatgpt", hidden)
+		if !slices.ContainsFunc(rows, func(row map[string]any) bool { return row["id"] == "codex-auto-review" }) {
+			t.Errorf("%s: the configured hidden model is missing from %v", name, rows)
+		}
+	}
 }
