@@ -284,7 +284,7 @@ async function addAnchoredText(editor: Locator, surface: Locator, touch: boolean
   const text = editor.getByRole('textbox', { name: 'Frame label' });
   await expect(text).toBeFocused();
   await text.fill('Look here');
-  await editor.getByRole('button', { name: 'Done', exact: true }).click();
+  await text.press('Enter');
   await expect(text).toBeHidden();
 }
 
@@ -343,8 +343,7 @@ async function inspectPNG(image: Locator) {
 
 const markupEditor = (page: Page) =>
   page.getByRole('region', { name: 'Frame markup', exact: true });
-const addToDraft = (editor: Locator) =>
-  editor.getByRole('button', { name: 'Add to draft', exact: true });
+const addToDraft = (editor: Locator) => editor.getByRole('button', { name: 'Save', exact: true });
 const markupPencil = (scope: Page | Locator) => scope.getByRole('button', { name: /^Mark up /i });
 const markedThumbnail = (page: Page) =>
   page.getByRole('button', { name: /^Preview .*marked\.png$/i }).locator('img');
@@ -1190,6 +1189,29 @@ for (const uploadRefs of [false, true]) {
     ]);
   });
 }
+
+test('comments on the paused frame of an inline video', async ({ page }) => {
+  const { sends } = await openFixture(page, { kind: 'video' });
+  const video = page.getByLabel(videoLabel, { exact: true });
+  await expect.poll(() => video.evaluate((node: HTMLVideoElement) => node.duration)).toBeCloseTo(2);
+  const selectedScene = await seekFrame(video, 1.5);
+  await page.getByRole('button', { name: 'Comment on video', exact: true }).click();
+  const viewer = page.getByRole('dialog', { name: 'Media preview' });
+  const still = viewer.getByRole('img', { name: /00m01s500\.png$/ });
+  await expect(still).toBeVisible();
+  expect(await framePixels(still)).toEqual(selectedScene);
+  await still.click();
+  await viewer.getByRole('textbox', { name: 'Comment' }).fill('Too red');
+  await viewer.getByRole('button', { name: 'Add to message', exact: true }).click();
+  await expect(viewer).toHaveCount(0);
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(sends[0].postDataJSON().input[0].content).toEqual([
+    { type: 'input_text', text: 'Video frame at 00:01.500 of 00:02.000 — two-scenes.webm' },
+    expect.objectContaining({ type: 'input_image', filename: 'two-scenes_00m01s500.png' }),
+    { type: 'input_text', text: expect.stringMatching(/1\. \(x: 50%, y: 50%\) Too red$/) },
+  ]);
+});
 
 test('a plain canvas exports exactly its scrolled viewport and keeps the live iframe', async ({
   page,
