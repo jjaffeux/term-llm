@@ -72,9 +72,8 @@ func (s *serveServer) listGeminiModels(ctx context.Context, catalog modelcatalog
 	return s.refreshModelRows(catalog.RowsKey(), func() ([]core.ModelInfo, error) { return catalog.Refresh(ctx) })
 }
 
-// refreshModelRows returns the rows cached under key, listing them again once
-// they expire. An expired success is kept as a fallback when that fails.
-// Entries are replaced wholesale, never mutated in place.
+// refreshModelRows falls back to an expired success during an outage. Entries
+// are replaced wholesale, never mutated in place.
 func (s *serveServer) refreshModelRows(key string, list func() ([]core.ModelInfo, error)) []core.ModelInfo {
 	s.modelsMu.Lock()
 	rows, fresh := s.modelsCache.Snapshot(key, time.Now())

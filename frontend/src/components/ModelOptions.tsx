@@ -1,9 +1,5 @@
 import type { ModelOption } from '../domain/runtime';
 
-/**
- * Picker entries, with models outside the provider's main list grouped last. A
- * model that cannot run yet stays visible with the reason.
- */
 export function ModelOptions({
   models,
   label = (name) => name,

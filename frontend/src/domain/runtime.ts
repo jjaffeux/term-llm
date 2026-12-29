@@ -16,9 +16,7 @@ export interface ModelOption {
   default_effort?: string;
   /** Moving alias such as "opus" that follows its family's newest model. */
   alias?: boolean;
-  /** The provider keeps this model out of its main list. */
   other_version?: boolean;
-  /** Why the provider lists this model but cannot run it yet. */
   unavailable_reason?: string;
   [key: string]: unknown;
 }

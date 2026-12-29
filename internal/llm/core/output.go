@@ -467,8 +467,8 @@ type ModelInfo struct {
 	MaxContext             int                `json:"max_context,omitempty"`         // Backend maximum permitted context.
 	ID                     string             `json:"id"`
 	DisplayName            string             `json:"display_name,omitempty"`
-	UnavailableReason      string             `json:"unavailable_reason,omitempty"` // Why a listed model cannot be selected now ("" = selectable).
-	OtherVersion           bool               `json:"other_version,omitempty"`      // The provider keeps this model out of its main list.
+	UnavailableReason      string             `json:"unavailable_reason,omitempty"`
+	OtherVersion           bool               `json:"other_version,omitempty"` // The provider keeps this model out of its main list.
 	Created                int64              `json:"created,omitempty"`
 	OwnedBy                string             `json:"owned_by,omitempty"`
 	InputLimit             int                `json:"input_limit,omitempty"`        // Max input tokens (0 = unknown)
@@ -483,7 +483,6 @@ type ModelInfo struct {
 	ReasoningModes         []string           `json:"reasoning_modes,omitempty"`
 }
 
-// SelectableModels returns the models that can be used now.
 func SelectableModels(models []ModelInfo) []ModelInfo {
 	return slices.DeleteFunc(slices.Clone(models), func(m ModelInfo) bool { return m.UnavailableReason != "" })
 }

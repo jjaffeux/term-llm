@@ -16,7 +16,6 @@ type rowEntry struct {
 
 const defaultFreshFor = 15 * time.Minute
 
-// FreshFor returns how long a provider's listing is reused.
 func FreshFor(cfg *config.Config, provider string) time.Duration {
 	if seconds := providerSpec(cfg, provider).ModelListFreshSeconds; seconds > 0 {
 		return time.Duration(seconds) * time.Second

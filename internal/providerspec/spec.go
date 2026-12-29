@@ -70,12 +70,11 @@ type Spec struct {
 	ModelListing            ModelListing
 	HeaderPolicy            HeaderPolicy
 	ModelListTimeoutSeconds int
-	// ModelListFreshSeconds is how long the web server reuses a listing; zero
-	// uses its default. Keep it short when a login or update outside term-llm
-	// changes the models.
+	// ModelListFreshSeconds overrides how long the web server reuses a listing,
+	// for providers whose models change outside term-llm.
 	ModelListFreshSeconds int
-	// ShowListedModelNames labels web picker entries with the listed display
-	// names, for providers whose model IDs do not say which version they select.
+	// ShowListedModelNames is for providers whose model IDs do not say which
+	// version they select.
 	ShowListedModelNames bool
 	// FixedToolBridge marks CLI-backed providers whose tool set is fixed by an
 	// external bridge (tool discovery cannot add or remove tools).

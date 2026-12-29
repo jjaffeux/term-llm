@@ -204,8 +204,6 @@ func RefreshClaudeBinCacheSync(models []core.ModelInfo) {
 	writeClaudeModelCache(claudeBinModelCacheKey, models)
 }
 
-// writeClaudeModelCache leaves out models this Claude Code cannot run, so
-// completion and offline pickers never offer them.
 func writeClaudeModelCache(key string, models []core.ModelInfo) {
 	models = core.SelectableModels(models)
 	if len(models) != 0 {
@@ -354,8 +352,7 @@ func defaultListClaudeProxyModels(ctx context.Context, binding proxyclient.Bindi
 }
 
 // The picker is authoritative for aliases and CLI-specific capability data.
-// The account catalog adds explicit IDs the headless picker didn't enumerate;
-// they stay out of the main list, which Claude Code defines.
+// The account catalog adds explicit IDs the headless picker didn't enumerate.
 func mergeClaudeProxyModels(cli, catalog []core.ModelInfo) []core.ModelInfo {
 	seen := make(map[string]bool, len(cli)+len(catalog))
 	for _, info := range cli {
@@ -490,11 +487,8 @@ func claudeListedModelsToInfos(listed []claudeListedModel) []core.ModelInfo {
 	return models
 }
 
-// claudeVersionedID matches full model IDs such as "claude-opus-5-5" and
-// "claude-haiku-4-5-20251001".
 var claudeVersionedID = regexp.MustCompile(`^claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$`)
 
-// claudeModelName returns a name that says which version an entry selects.
 // Signed-out listings name an alias just "Opus", and the default entry never
 // names its model, so those are named after the model they resolve to.
 func claudeModelName(m claudeListedModel) string {
