@@ -1,9 +1,7 @@
-import { Facepile } from './AuthorSidebar';
 import { AuthorFilter, IdentityCard } from './AuthorViewer';
-import { participantNames } from '../domain/authors';
-import { computed, useComputed } from '@preact/signals';
-import type { ComponentChildren, RefObject } from 'preact';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useComputed } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useStore } from '../app/context';
 import type { Project, Session } from '../domain/types';
 import { displayName } from '../app/config';
@@ -20,6 +18,7 @@ import { ProjectExtensions } from './ProjectExtensions';
 import { SidebarResizeHandle } from './SidebarResizeHandle';
 import { useChatShortcuts } from './useChatShortcuts';
 import { useMediaQuery } from './useMediaQuery';
+import { SessionList, SessionRow } from './SessionRow';
 import { reorderKeyOffset, useReorderableList, type ReorderControls } from './useReorderableList';
 import { useEdgeSwipeOpen, useSwipeDismiss } from './useSwipeDismiss';
 
@@ -74,395 +73,6 @@ function PaginationSentinel({ load }: { load: () => Promise<void> }) {
       }
     >
       {state === 'error' ? 'Couldn’t load older conversations' : ''}
-    </div>
-  );
-}
-
-/** Scroll speed of a hovered title too long for its row, in pixels per second. */
-const TITLE_SCROLL_SPEED = 45;
-
-/**
- * Where a row's menu was opened: at a pointer position by a right click, which
- * leaves out the actions its hover buttons offer, or from the touch "…" button.
- */
-type SessionMenuOrigin = { x: number } | 'button';
-
-function SessionMenu({
-  session,
-  onPin,
-  onArchive,
-  origin,
-  anchor,
-  onOpenChange,
-  pinned,
-}: {
-  session: Session;
-  onPin: () => void;
-  onArchive: () => void;
-  origin: SessionMenuOrigin | null;
-  anchor: RefObject<HTMLElement | null>;
-  onOpenChange: (origin: SessionMenuOrigin | null) => void;
-  pinned?: ReorderControls;
-}) {
-  const store = useStore();
-  const menuID = useId();
-  const open = origin !== null;
-  const { menu, up } = useMenuFlip(open);
-  const keyboardMenu = useMenuKeyboard(open, () => onOpenChange(null), anchor);
-  const close = () => onOpenChange(null);
-  const pinLabel = session.pinned ? 'Unpin' : 'Pin';
-  const archiveLabel = session.archived ? 'Restore' : 'Archive';
-  return (
-    <>
-      <div class="session-row-menu">
-        <button
-          class={`session-row-action ${session.pinned ? 'is-pinned' : ''}`}
-          type="button"
-          aria-label={`${pinLabel} ${session.title}`}
-          title={pinLabel}
-          onClick={onPin}
-        >
-          <Icon class="glyph-icon" name="pin" />
-        </button>
-        <button
-          class="session-row-action"
-          type="button"
-          aria-label={`${archiveLabel} ${session.title}`}
-          title={archiveLabel}
-          onClick={onArchive}
-        >
-          <Icon class="glyph-icon" name={session.archived ? 'unarchive' : 'archive'} />
-        </button>
-        <button
-          class="session-menu-trigger"
-          type="button"
-          aria-label={`Actions for ${session.title}`}
-          aria-haspopup="menu"
-          aria-controls={menuID}
-          aria-expanded={open}
-          onClick={(event) => {
-            event.stopPropagation();
-            anchor.current = event.currentTarget;
-            onOpenChange(open ? null : 'button');
-          }}
-        >
-          <Icon class="glyph-icon" name="more" />
-        </button>
-      </div>
-      {open && (
-        <div
-          ref={(element) => {
-            menu.current = element;
-            keyboardMenu.current = element;
-          }}
-          id={menuID}
-          class={`session-menu ${up ? 'open-up' : ''}`}
-          style={
-            origin === 'button'
-              ? undefined
-              : { right: 'auto', left: `min(${origin.x}px, 100% - 10rem)`, width: '10rem' }
-          }
-          role="menu"
-          aria-label={`Actions for ${session.title}`}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              store.openRename(session);
-              close();
-            }}
-          >
-            Rename
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              close();
-              void (async () => {
-                if (store.activeSession.peek()?.id !== session.id)
-                  await store.selectSession(session);
-                if (store.activeSession.peek()?.id === session.id && !store.authRequired.peek())
-                  store.modal.value = 'inspect';
-              })().catch((reason: unknown) => store.toast(reason, 'error'));
-            }}
-          >
-            Inspect
-          </button>
-          {store.projectsEnabled.value && !session.projectId && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                store.openProjectPicker(session);
-                close();
-              }}
-            >
-              Assign project…
-            </button>
-          )}
-          {origin === 'button' && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onPin();
-                close();
-              }}
-            >
-              {pinLabel}
-            </button>
-          )}
-          {pinned && pinned.position > 0 && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                close();
-                pinned.move(-1, 'menu');
-              }}
-            >
-              Move up
-            </button>
-          )}
-          {pinned && pinned.position < pinned.count - 1 && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                close();
-                pinned.move(1, 'menu');
-              }}
-            >
-              Move down
-            </button>
-          )}
-          {session.attentionStoreInstanceId && Boolean(session.attentionSeq) && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                const change = session.attentionUnseen
-                  ? store.markSessionSeen(session)
-                  : store.markSessionUnread(session);
-                void change.catch((error) => store.toast(error, 'error'));
-                close();
-              }}
-            >
-              {session.attentionUnseen ? 'Mark as seen' : 'Mark as unread'}
-            </button>
-          )}
-          {origin === 'button' && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onArchive();
-                close();
-              }}
-            >
-              {archiveLabel}
-            </button>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
-function SessionRow({
-  session,
-  shortcutEligible = true,
-  pinned,
-}: {
-  session: Session;
-  shortcutEligible?: boolean;
-  pinned?: ReorderControls;
-}) {
-  const store = useStore();
-  const reorderable = Boolean(pinned && pinned.count > 1);
-  const row = useRef<HTMLDivElement>(null);
-  const [archiving, setArchiving] = useState(false);
-  const title = useRef<HTMLSpanElement>(null);
-  const [menu, setMenu] = useState<SessionMenuOrigin | null>(null);
-  const menuAnchor = useRef<HTMLElement | null>(null);
-  const active = store.activeSessionId.value === session.id;
-  const localPendingInteractionCount = useMemo(
-    () =>
-      computed(
-        () =>
-          store.interactionOrder.value
-            .map((key) => store.interactions.value[key])
-            .filter(
-              (entry) =>
-                entry?.sessionId === session.id &&
-                ['waiting', 'dismissed', 'submitting', 'failed'].includes(entry.state),
-            ).length,
-      ),
-    [store, session.id],
-  ).value;
-  const needsInput = Boolean(session.interactionRequired || localPendingInteractionCount > 0);
-  const running = useMemo(
-    () =>
-      computed(() => {
-        const projection = store.runs.value[session.id];
-        return (
-          // A parked background run has no transport; the server's activeRun
-          // flag keeps it lit while the event feed reconnects.
-          Boolean(
-            projection &&
-            ['connecting', 'checking', 'streaming', 'cancelling'].includes(projection.run.status) &&
-            (session.activeRun ||
-              store.runEngine.hasActiveResponseTransport(session.id, projection.run.responseId)),
-          ) ||
-          Boolean(
-            store.services.eventFeedHealthy.value && (session.activeRun || session.activeChildren),
-          )
-        );
-      }),
-    [store, session],
-  ).value;
-  const unseen = !needsInput && !running && Boolean(session.attentionUnseen);
-  const attentionLabel = needsInput
-    ? localPendingInteractionCount > 1 || (session.pendingInteractionCount || 0) > 1
-      ? `${Math.max(localPendingInteractionCount, session.pendingInteractionCount || 0)} decisions waiting`
-      : 'Waiting for your input'
-    : running
-      ? 'Running'
-      : unseen
-        ? session.attentionOutcome === 'failed'
-          ? 'Failed, not yet visited'
-          : session.attentionOutcome === 'orphaned'
-            ? 'Recovery required, not yet visited'
-            : session.attentionOutcome === 'cancelled'
-              ? 'Cancelled with output, not yet visited'
-              : 'Completed, not yet visited'
-        : '';
-  const fork = session.branchParentSessionId
-    ? session.branchParentNumber
-      ? `Fork of #${session.branchParentNumber}`
-      : 'Fork of an earlier path'
-    : '';
-  const activityAt = session.lastMessageAt || session.created;
-  const tooltip = [
-    session.longTitle || session.title,
-    fork,
-    session.projectName,
-    new Date(activityAt).toLocaleString(),
-  ]
-    .filter(Boolean)
-    .join('\n');
-  const measureTitle = () => {
-    const node = title.current;
-    if (!node) return;
-    const overflow = node.scrollWidth - node.clientWidth;
-    node.style.setProperty('--title-shift', `${-overflow}px`);
-    node.style.setProperty('--title-time', `${overflow / TITLE_SCROLL_SPEED}s`);
-  };
-  const openMenu = (target: EventTarget | null, origin: SessionMenuOrigin) => {
-    menuAnchor.current = target as HTMLElement;
-    setMenu(origin);
-  };
-  const pin = () => void store.pinSession(session).catch((error) => store.toast(error, 'error'));
-  const archive = () => {
-    if (session.archived || store.showArchived.peek()) {
-      void store.archiveSession(session).catch((error) => store.toast(error, 'error'));
-      return;
-    }
-    setArchiving(true);
-    const node = row.current;
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      node?.removeEventListener('transitionend', onTransitionEnd);
-      window.clearTimeout(timeout);
-      void store
-        .archiveSession(session)
-        .then(() => {
-          if (store.showArchived.peek()) setArchiving(false);
-        })
-        .catch((error) => {
-          setArchiving(false);
-          store.toast(error, 'error');
-        });
-    };
-    const onTransitionEnd = (event: TransitionEvent) => {
-      if (event.propertyName === 'max-height') finish();
-    };
-    node?.addEventListener('transitionend', onTransitionEnd);
-    const timeout = window.setTimeout(finish, 500);
-  };
-  return (
-    <div
-      ref={row}
-      class={`session-row ${session.archived ? 'archived' : ''} ${needsInput ? 'is-input-required' : running ? 'is-active' : ''} ${unseen ? 'is-unseen' : ''} ${menu ? 'menu-open' : ''} ${archiving ? 'is-archiving' : ''} ${reorderable ? 'is-reorderable' : ''} ${pinned?.dragging ? 'is-dragging' : ''}`}
-      data-reorder-id={pinned ? session.id : undefined}
-      data-session-id={session.id}
-      data-session-agent={session.agent || undefined}
-      onPointerEnter={measureTitle}
-    >
-      <button
-        class={`session-btn ${active ? 'active' : ''}`}
-        data-chat-shortcut-eligible={
-          shortcutEligible && !session.archived && !archiving ? '' : undefined
-        }
-        type="button"
-        aria-label={`${session.title || session.name || 'New chat'}${fork ? ` — ${fork}` : ''}${attentionLabel ? ` — ${attentionLabel}` : ''}${participantNames(session, store.viewer.value) ? ` — Participants: ${participantNames(session, store.viewer.value)}` : ''}`}
-        aria-current={active ? 'page' : undefined}
-        aria-keyshortcuts={reorderable ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
-        title={tooltip}
-        onMouseDown={(event) => event.preventDefault()}
-        // The row itself is the drag surface (its actions menu is not); keyboard
-        // users reorder with Alt+Arrow keys or the menu.
-        onPointerDown={reorderable ? (event) => pinned!.press(event) : undefined}
-        onClick={() => {
-          setMenu(null);
-          void store.selectSession(session);
-        }}
-        onDblClick={() => store.openRename(session)}
-        onContextMenu={(event) => {
-          // A row lifted by a long press cancels its menu (see useReorderableList).
-          if (event.defaultPrevented || pinned?.dragging) return;
-          event.preventDefault();
-          const touch = 'pointerType' in event && event.pointerType === 'touch';
-          const left = row.current?.getBoundingClientRect().left ?? 0;
-          openMenu(event.currentTarget, touch ? 'button' : { x: event.clientX - left });
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
-            event.preventDefault();
-            openMenu(event.currentTarget, { x: 0 });
-            return;
-          }
-          const offset = reorderable ? reorderKeyOffset(event) : 0;
-          if (!offset) return;
-          event.preventDefault();
-          pinned!.move(offset, 'row');
-        }}
-      >
-        <span ref={title} class="session-title">
-          {fork && (
-            <>
-              <Icon name="fork" class="glyph-icon session-fork-icon" />{' '}
-            </>
-          )}
-          {session.title || session.name || 'New chat'}
-        </span>
-        <Facepile session={session} viewer={store.viewer.value} />
-        {attentionLabel && <span class="session-status" aria-hidden="true" />}
-      </button>
-      <SessionMenu
-        session={session}
-        onPin={pin}
-        onArchive={archive}
-        origin={menu}
-        anchor={menuAnchor}
-        onOpenChange={setMenu}
-        pinned={reorderable ? pinned : undefined}
-      />
     </div>
   );
 }
@@ -573,13 +183,20 @@ function PinnedSessions({ sessions }: { sessions: Session[] }) {
   );
 }
 
-function SessionList({ sessions }: { sessions: Session[] }) {
+function RecentSessions({
+  sessions,
+  loadMore,
+}: {
+  sessions: Session[];
+  loadMore?: () => Promise<void>;
+}) {
+  if (!sessions.length && !loadMore) return null;
   return (
-    <>
-      {sessions.map((session) => (
-        <SessionRow key={session.id} session={session} />
-      ))}
-    </>
+    <section class="session-group sidebar-recent-groups">
+      {sessions.length > 0 && <h3>Recent</h3>}
+      <SessionList sessions={sessions} />
+      {loadMore && <PaginationSentinel load={loadMore} />}
+    </section>
   );
 }
 
@@ -1124,16 +741,13 @@ function HubAgents({ onNavigate }: { onNavigate: (event: MouseEvent) => void }) 
 function SidebarViewSwitch({ disabled = false }: { disabled?: boolean }) {
   const store = useStore();
   const view = store.sidebarView.value;
-  const select = (next: 'recent' | 'projects') => {
-    store.setSidebarView(next);
-  };
   const onKeyDown = (event: KeyboardEvent) => {
     let next: 'recent' | 'projects' | undefined;
     if (event.key === 'ArrowLeft' || event.key === 'Home') next = 'recent';
     if (event.key === 'ArrowRight' || event.key === 'End') next = 'projects';
     if (!next) return;
     event.preventDefault();
-    select(next);
+    store.setSidebarView(next);
     (event.currentTarget as HTMLDivElement)
       .querySelector<HTMLButtonElement>(`[data-sidebar-view="${next}"]`)
       ?.focus();
@@ -1159,7 +773,7 @@ function SidebarViewSwitch({ disabled = false }: { disabled?: boolean }) {
           aria-controls="sessionGroups"
           disabled={disabled}
           tabIndex={view === option ? 0 : -1}
-          onClick={() => select(option)}
+          onClick={() => store.setSidebarView(option)}
         >
           {option === 'recent' ? 'Recent' : 'Projects'}
         </button>
@@ -1475,9 +1089,7 @@ export function Sidebar() {
               {results ? (
                 <section class="session-group">
                   <SearchResultsHeading />
-                  {results.map((session) => (
-                    <SessionRow key={session.id} session={session} />
-                  ))}
+                  <SessionList sessions={results} />
                   {!results.length && !store.searchLoading.value && (
                     <div class="sidebar-empty">
                       {store.viewer.value && store.sessionStore.authors.filter.value === 'me'
@@ -1492,13 +1104,12 @@ export function Sidebar() {
                   {pinned.length > 0 && <PinnedSessions sessions={pinned} />}
                   {projectsEnabled ? (
                     sidebarView === 'recent' ? (
-                      <section class="session-group sidebar-recent-groups">
-                        {recentRegular.length > 0 && <h3>Recent</h3>}
-                        <SessionList sessions={recentRegular} />
-                        {store.recentCursor.value && (
-                          <PaginationSentinel load={() => store.loadMoreRecent()} />
-                        )}
-                      </section>
+                      <RecentSessions
+                        sessions={recentRegular}
+                        loadMore={
+                          store.recentCursor.value ? () => store.loadMoreRecent() : undefined
+                        }
+                      />
                     ) : (
                       <>
                         {store.projects.value.length > 0 && (
@@ -1510,15 +1121,12 @@ export function Sidebar() {
                       </>
                     )
                   ) : (
-                    (regular.length > 0 || store.noProjectCursor.value) && (
-                      <section class="session-group">
-                        {regular.length > 0 && <h3>Recent</h3>}
-                        <SessionList sessions={regular} />
-                        {store.noProjectCursor.value && (
-                          <PaginationSentinel load={() => store.loadMoreNoProject()} />
-                        )}
-                      </section>
-                    )
+                    <RecentSessions
+                      sessions={regular}
+                      loadMore={
+                        store.noProjectCursor.value ? () => store.loadMoreNoProject() : undefined
+                      }
+                    />
                   )}
                 </>
               )}

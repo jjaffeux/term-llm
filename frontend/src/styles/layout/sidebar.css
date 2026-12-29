@@ -5,9 +5,6 @@
 }
 
 .sidebar {
-  /* Boxes and text start on --sidebar-edge; chats nested in a group start
-     --sidebar-nest-indent further in. Only row backgrounds reach past the
-     edge, out to --sidebar-row-gutter. */
   --sidebar-edge: 0.8rem;
   --sidebar-nest-indent: 1rem;
   --sidebar-row-gutter: 0.25rem;

@@ -7684,7 +7684,6 @@ describe('Preact-owned chat surfaces', () => {
     expect(items()).toEqual(['Rename', 'Inspect', 'Assign project…']);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
 
-    // Touch screens have no hover, so their menu button lists everything.
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Test' }));
     expect(items()).toEqual(['Rename', 'Inspect', 'Assign project…', 'Pin', 'Archive']);
   });

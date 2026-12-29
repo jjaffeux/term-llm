@@ -292,8 +292,6 @@
   }
 }
 
-/* A new reply is a blue dot and a chat waiting on you an amber one; a running
-   chat spins in a neutral, so colour only marks something to read. */
 .session-status {
   flex: none;
   width: 7px;

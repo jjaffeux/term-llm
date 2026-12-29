@@ -155,7 +155,6 @@ test('drags pinned rows with the mouse, keeps clicks and menus working, and keep
   await expect(conversation(page, 'Alpha pin')).toBeFocused();
   await expect.poll(() => saved.at(-1)).toEqual(['pin-a', 'pin-c', 'pin-b']);
 
-  // The row's right-click menu moves the pin too.
   await conversation(page, 'Gamma pin').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Move down' }).click();
   await expect(pinnedTitles(page)).toHaveText(['Alpha pin', 'Beta pin', 'Gamma pin']);
