@@ -2442,8 +2442,10 @@ func (s *serveServer) handleProviders(w http.ResponseWriter, r *http.Request) {
 		if llm.CheckProviderModelAllowed(s.cfgRef, p.Name, defaultModel) != nil {
 			defaultModel = ""
 		}
+		spec, _ := config.BuiltinProvider(p.Name)
 		items = append(items, map[string]any{
 			"name":          p.Name,
+			"display_name":  cmp.Or(spec.DisplayName, p.Name),
 			"type":          p.Type,
 			"models":        models,
 			"configured":    p.Configured,
