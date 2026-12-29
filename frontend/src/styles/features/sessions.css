@@ -268,10 +268,7 @@
   padding-left: calc(var(--sidebar-row-padding-inline) + var(--sidebar-nest-indent));
 }
 
-.session-btn:hover {
-  background: var(--surface-2);
-}
-
+.session-btn:hover,
 .session-btn.active {
   background: var(--surface-2);
 }
@@ -401,10 +398,20 @@
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .session-row:hover .session-title-text {
+    --title-fade: 20px;
+    --title-offset: max(0px, min(-1 * var(--title-scroll), 100% - 100cqw + var(--title-fade)));
+
     display: inline-block;
     width: max-content;
     vertical-align: top;
-    transform: translateX(min(0px, max(var(--title-scroll), 100cqw - 100%)));
+    transform: translateX(calc(-1 * var(--title-offset)));
+    mask-image: linear-gradient(
+      to right,
+      transparent var(--title-offset),
+      #000 calc(var(--title-offset) + min(var(--title-offset), var(--title-fade))),
+      #000 calc(var(--title-offset) + 100cqw - var(--title-fade)),
+      transparent calc(var(--title-offset) + 100cqw)
+    );
     animation: title-scroll 100s linear(0, 0.0008 0.5%, 0.0034 1%, 0.0076 1.5%, 1) 0.4s forwards;
   }
 }

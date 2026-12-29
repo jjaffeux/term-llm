@@ -563,14 +563,14 @@ test('a session row scrolls a long title and swaps its spinner for pin and archi
       };
     });
   const atEnd = () => expect.poll(hiddenTitle, { timeout: 15_000 });
-  await atEnd().toMatchObject({ after: 0 });
+  await atEnd().toMatchObject({ after: -20 });
   expect((await hiddenTitle()).before).toBeGreaterThan(100);
   expect((await box(title)).x + (await box(title)).width).toBeLessThanOrEqual(
     (await box(row.locator('.session-row-action').first())).x,
   );
 
   await title.locator('.session-title-text').evaluate((node) => node.append(' and then some'));
-  await atEnd().toMatchObject({ after: 0 });
+  await atEnd().toMatchObject({ after: -20 });
 
   await page.mouse.move(800, 500);
   await expect.poll(async () => (await hiddenTitle()).before).toBe(0);
@@ -580,7 +580,7 @@ test('a session row scrolls a long title and swaps its spinner for pin and archi
   const again = await hiddenTitle();
   expect(again.before).toBeLessThan(20);
   expect(again.after).toBeGreaterThan(100);
-  await atEnd().toMatchObject({ after: 0 });
+  await atEnd().toMatchObject({ after: -20 });
 });
 
 test('New chat has the same hover box as a chat row', async ({ page }, testInfo) => {

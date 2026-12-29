@@ -190,41 +190,42 @@
 }
 
 .new-chat-btn,
-.widgets-sidebar-btn {
-  width: calc(100% - (2 * var(--sidebar-row-gutter)));
-  margin-inline: var(--sidebar-row-gutter);
-  border-radius: var(--radius-md);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text);
+.widgets-sidebar-btn,
+.hub-agent-link {
   min-height: 2.15rem;
   padding: 0 var(--sidebar-row-padding-inline);
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text);
   font-size: 0.92rem;
   font-weight: 600;
   line-height: 1.25;
-  transition: background 0.15s ease;
-  display: flex;
   align-items: center;
-  gap: 0.55rem;
+  column-gap: 0.55rem;
+  transition: background 0.15s ease;
+}
+
+.new-chat-btn,
+.widgets-sidebar-btn {
+  width: calc(100% - (2 * var(--sidebar-row-gutter)));
+  margin-inline: var(--sidebar-row-gutter);
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
 }
 
 .sidebar-action-icon {
   flex: 0 0 17px;
   width: 17px;
   height: 17px;
-  color: currentcolor;
 }
 
 .new-chat-btn:hover,
-.widgets-sidebar-btn:hover {
+.widgets-sidebar-btn:hover,
+.hub-agent-link:hover {
   background: var(--surface-2);
-}
-
-.widgets-sidebar-btn.hidden {
-  display: none;
 }
 
 .hub-agent-links {
@@ -232,11 +233,6 @@
   flex-direction: column;
   gap: 0.25rem;
   margin: 0 var(--sidebar-row-gutter);
-  padding: 0;
-}
-
-.hub-agent-links.hidden {
-  display: none;
 }
 
 .hub-agent-row {
@@ -314,24 +310,10 @@
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  border-radius: var(--radius-md);
-  border: 1px solid transparent;
-  color: var(--text);
+  padding-right: 2.4rem;
   display: grid;
   grid-template-columns: 17px minmax(0, 1fr) 0.5rem;
-  align-items: center;
-  column-gap: 0.55rem;
-  min-height: 2.15rem;
-  padding: 0 2.4rem 0 var(--sidebar-row-padding-inline);
-  font-size: 0.92rem;
-  font-weight: 600;
-  line-height: 1.25;
   text-decoration: none;
-  transition: background 0.15s ease;
-}
-
-.hub-agent-link:hover {
-  background: var(--surface-2);
 }
 
 .hub-agent-link:focus-visible {
@@ -347,7 +329,6 @@
   width: 17px;
   height: 17px;
   display: block;
-  color: currentcolor;
   flex: none;
 }
 
