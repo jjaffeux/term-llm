@@ -83,14 +83,11 @@ func Rows(cfg *config.Config, provider string, models []core.ModelInfo) []map[st
 	return items
 }
 
-// listedName labels Claude Code models with the version they select, keeping a
-// moving alias visible: "Opus 5.6 (opus)". Other providers show model IDs.
+// listedName labels Claude Code models with the version they select, such as
+// "Opus 5.6" for the alias "opus". Other providers show model IDs.
 func listedName(cfg *config.Config, provider string, m core.ModelInfo) string {
-	if m.DisplayName == "" || !isClaudeBin(cfg, provider) {
+	if !isClaudeBin(cfg, provider) {
 		return ""
-	}
-	if llm.IsMovingModelAlias(cfg, provider, m.ID) {
-		return m.DisplayName + " (" + m.ID + ")"
 	}
 	return m.DisplayName
 }

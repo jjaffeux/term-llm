@@ -12,13 +12,13 @@ it('refreshes a recently loaded list when the runtime picker opens', async () =>
   store.activeSessionId.value = 's1';
   store.draftActive.value = false;
   store.selectedProvider.value = 'claude-bin';
-  const old = { id: 'opus', display_name: 'Opus 5.5 (opus)' };
+  const old = { id: 'opus', display_name: 'Opus 5.5' };
   store.endpoints.models = vi.fn(async () => ({ data: [old] }));
   try {
     await store.loadModels();
     store.endpoints.models = vi.fn(async () => ({
       data: [
-        { id: 'opus', display_name: 'Opus 5.6 (opus)' },
+        { id: 'opus', display_name: 'Opus 5.6' },
         { id: 'claude-opus-5', display_name: 'Opus 5', other_version: true },
         { id: 'next', display_name: 'Next', unavailable_reason: 'Update Claude Code' },
       ],
@@ -29,9 +29,7 @@ it('refreshes a recently loaded list when the runtime picker opens', async () =>
       </StoreContext.Provider>,
     );
     await userEvent.click(screen.getByRole('button', { name: /^Runtime settings:/ }));
-    await waitFor(() =>
-      expect(screen.getByRole('option', { name: 'Opus 5.6 (opus)' })).toBeEnabled(),
-    );
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Opus 5.6' })).toBeEnabled());
     expect(screen.getByRole('option', { name: 'Next (Update Claude Code)' })).toBeDisabled();
     const others = screen.getByRole('group', { name: 'Other versions' });
     expect(within(others).getAllByRole('option')).toEqual([

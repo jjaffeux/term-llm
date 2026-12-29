@@ -21,7 +21,7 @@ func TestRowsNameClaudeModelsByVersion(t *testing.T) {
 		return rows
 	}
 	claude := byID("claude-bin")
-	if got := claude["opus"]["display_name"]; got != "Opus 5.6 (opus)" {
+	if got := claude["opus"]["display_name"]; got != "Opus 5.6" {
 		t.Errorf("alias name = %v", got)
 	}
 	if got := claude["claude-opus-5-5"]["display_name"]; got != "Opus 5.5" {
