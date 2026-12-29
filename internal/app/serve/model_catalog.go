@@ -29,7 +29,7 @@ func (s *serveServer) listModels(ctx context.Context, queryProvider string, fall
 			return nil, "", context.Canceled
 		default:
 		}
-		models := s.listGeminiModels(ctx, queryProvider, catalog)
+		models := s.listGeminiModels(ctx, catalog)
 		if fallback && len(models) == 0 {
 			models = llm.LocalDiscoveryModels(s.cfgRef, queryProvider)
 		}
@@ -43,22 +43,21 @@ func (s *serveServer) listModels(ctx context.Context, queryProvider string, fall
 	// Catalog rows belong to the selected connection. In particular, the
 	// global OpenRouter warm cache cannot stand in for a configured instance,
 	// even when that instance uses the public API root.
-	models := s.getCachedModelsForProvider(effectiveName)
-	if len(models) == 0 {
+	models := s.refreshModelRows(effectiveName, func() ([]core.ModelInfo, error) {
+		lister, ok := provider.(interface {
+			ListModels(context.Context) ([]core.ModelInfo, error)
+		})
+		if !ok {
+			return nil, llm.ErrListModelsUnsupported
+		}
 		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
-		if lister, ok := provider.(interface {
-			ListModels(context.Context) ([]core.ModelInfo, error)
-		}); ok {
-			listed, err := lister.ListModels(ctx)
-			if err == nil && ctx.Err() == nil {
-				s.setCachedModelsForProvider(effectiveName, listed)
-				models = listed
-			} else if err != nil && !errors.Is(err, llm.ErrListModelsUnsupported) {
-				s.verboseLog("ListModels(%q) failed: %v", effectiveName, err)
-			}
+		listed, err := lister.ListModels(ctx)
+		if err == nil {
+			err = ctx.Err()
 		}
-	}
+		return listed, err
+	})
 	if fallback && len(models) == 0 {
 		models = llm.LocalDiscoveryModels(s.cfgRef, effectiveName)
 	}
@@ -66,36 +65,31 @@ func (s *serveServer) listModels(ctx context.Context, queryProvider string, fall
 }
 
 // listGeminiModels returns authoritative local rows or the scope's live rows.
-// Unlike the generic cache, an expired success is kept as a fallback during an
-// outage. Entries are replaced wholesale, never mutated in place.
-func (s *serveServer) listGeminiModels(ctx context.Context, name string, catalog modelcatalog.Gemini) []core.ModelInfo {
+func (s *serveServer) listGeminiModels(ctx context.Context, catalog modelcatalog.Gemini) []core.ModelInfo {
 	if catalog.Key == "" {
 		return catalog.Local
 	}
-	s.modelsMu.Lock()
-	rows, fresh := s.modelsCache.Snapshot(catalog.RowsKey(), time.Now())
-	s.modelsMu.Unlock()
-	if !fresh {
-		listed, err := catalog.Refresh(ctx)
-		if err == nil {
-			s.setCachedModelsForProvider(catalog.RowsKey(), listed)
-			return listed
-		}
-		s.verboseLog("ListModels(%q) failed: %v", name, err)
-	}
-	return slices.Clone(rows)
+	return s.refreshModelRows(catalog.RowsKey(), func() ([]core.ModelInfo, error) { return catalog.Refresh(ctx) })
 }
 
-func (s *serveServer) getCachedModelsForProvider(name string) []core.ModelInfo {
+// refreshModelRows returns the rows cached under key, listing them again once
+// they expire. An expired success is kept as a fallback when that fails.
+// Entries are replaced wholesale, never mutated in place.
+func (s *serveServer) refreshModelRows(key string, list func() ([]core.ModelInfo, error)) []core.ModelInfo {
 	s.modelsMu.Lock()
-	defer s.modelsMu.Unlock()
-
-	if rows, fresh := s.modelsCache.Snapshot(name, time.Now()); fresh {
-		return slices.Clone(rows)
+	rows, fresh := s.modelsCache.Snapshot(key, time.Now())
+	s.modelsMu.Unlock()
+	if !fresh {
+		listed, err := list()
+		if err == nil {
+			s.setCachedModelsForProvider(key, listed)
+			return listed
+		}
+		if !errors.Is(err, llm.ErrListModelsUnsupported) {
+			s.verboseLog("ListModels(%q) failed: %v", key, err)
+		}
 	}
-	// Only scoped Gemini rows are retained for stale-on-error refreshes.
-	delete(s.modelsCache, name)
-	return nil
+	return slices.Clone(rows)
 }
 
 func (s *serveServer) setCachedModelsForProvider(name string, models []core.ModelInfo) {
@@ -111,7 +105,7 @@ func (s *serveServer) setCachedModelsForProvider(name string, models []core.Mode
 		return
 	default:
 	}
-	s.modelsCache.Store(name, models, time.Now(), modelcatalog.TTL(s.cfgRef, name))
+	s.modelsCache.Store(name, models, time.Now(), modelcatalog.FreshFor(s.cfgRef, name))
 }
 
 func (s *serveServer) getModelsProvider(name string) (core.Provider, string, error) {

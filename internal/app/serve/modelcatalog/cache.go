@@ -6,6 +6,7 @@ import (
 
 	"github.com/term-llm/term-llm/internal/config"
 	"github.com/term-llm/term-llm/internal/llm/core"
+	"github.com/term-llm/term-llm/internal/providerspec"
 )
 
 type rowEntry struct {
@@ -13,19 +14,23 @@ type rowEntry struct {
 	expiresAt time.Time
 }
 
-const (
-	rowTTL = 15 * time.Minute
-	// claudeRowTTL is short because signing in to or updating Claude Code
-	// changes its models without telling us, and a listing takes about a second.
-	claudeRowTTL = 30 * time.Second
-)
+const defaultFreshFor = 15 * time.Minute
 
-// TTL returns how long a provider's listing stays fresh.
-func TTL(cfg *config.Config, provider string) time.Duration {
-	if isClaudeBin(cfg, provider) {
-		return claudeRowTTL
+// FreshFor returns how long a provider's listing is reused.
+func FreshFor(cfg *config.Config, provider string) time.Duration {
+	if seconds := providerSpec(cfg, provider).ModelListFreshSeconds; seconds > 0 {
+		return time.Duration(seconds) * time.Second
 	}
-	return rowTTL
+	return defaultFreshFor
+}
+
+func providerSpec(cfg *config.Config, provider string) providerspec.Spec {
+	var explicit config.ProviderType
+	if cfg != nil {
+		explicit = cfg.Providers[provider].Type
+	}
+	spec, _ := providerspec.ByType(config.InferProviderType(provider, explicit))
+	return spec
 }
 
 // RowCache holds successful listings. Its owner synchronizes access.

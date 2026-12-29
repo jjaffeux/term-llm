@@ -13,6 +13,7 @@ import (
 func Rows(cfg *config.Config, provider string, models []core.ModelInfo) []map[string]any {
 	models = llm.DiscoveryModelCatalog(cfg, provider, models)
 
+	showNames := providerSpec(cfg, provider).ShowListedModelNames
 	items := make([]map[string]any, 0, len(models))
 	for _, m := range models {
 		id := m.ID
@@ -27,8 +28,8 @@ func Rows(cfg *config.Config, provider string, models []core.ModelInfo) []map[st
 				return "term-llm"
 			}(),
 		}
-		if name := listedName(cfg, provider, m); name != "" {
-			item["display_name"] = name
+		if showNames && m.DisplayName != "" {
+			item["display_name"] = m.DisplayName
 		}
 		if m.OtherVersion {
 			item["other_version"] = true
@@ -81,21 +82,4 @@ func Rows(cfg *config.Config, provider string, models []core.ModelInfo) []map[st
 		items = append(items, item)
 	}
 	return items
-}
-
-// listedName labels Claude Code models with the version they select, such as
-// "Opus 5.6" for the alias "opus". Other providers show model IDs.
-func listedName(cfg *config.Config, provider string, m core.ModelInfo) string {
-	if !isClaudeBin(cfg, provider) {
-		return ""
-	}
-	return m.DisplayName
-}
-
-func isClaudeBin(cfg *config.Config, provider string) bool {
-	var explicit config.ProviderType
-	if cfg != nil {
-		explicit = cfg.Providers[provider].Type
-	}
-	return config.InferProviderType(provider, explicit) == config.ProviderTypeClaudeBin
 }

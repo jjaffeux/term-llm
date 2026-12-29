@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -206,7 +207,7 @@ func RefreshClaudeBinCacheSync(models []core.ModelInfo) {
 // writeClaudeModelCache leaves out models this Claude Code cannot run, so
 // completion and offline pickers never offer them.
 func writeClaudeModelCache(key string, models []core.ModelInfo) {
-	models = slices.DeleteFunc(slices.Clone(models), func(m core.ModelInfo) bool { return m.UnavailableReason != "" })
+	models = core.SelectableModels(models)
 	if len(models) != 0 {
 		_ = cache.WriteModelInfoCache(key, modelInfosToCache(models))
 	}
@@ -353,7 +354,8 @@ func defaultListClaudeProxyModels(ctx context.Context, binding proxyclient.Bindi
 }
 
 // The picker is authoritative for aliases and CLI-specific capability data.
-// The account catalog adds explicit IDs the headless picker didn't enumerate.
+// The account catalog adds explicit IDs the headless picker didn't enumerate;
+// they stay out of the main list, which Claude Code defines.
 func mergeClaudeProxyModels(cli, catalog []core.ModelInfo) []core.ModelInfo {
 	seen := make(map[string]bool, len(cli)+len(catalog))
 	for _, info := range cli {
@@ -365,6 +367,8 @@ func mergeClaudeProxyModels(cli, catalog []core.ModelInfo) []core.ModelInfo {
 		}
 		seen[info.ID] = true
 		info.OwnedBy, info.InputPrice, info.OutputPrice = "anthropic", -1, -1
+		info.OtherVersion = true
+		info.DisplayName = strings.TrimPrefix(info.DisplayName, "Claude ")
 		cli = append(cli, info)
 	}
 	return cli
@@ -446,6 +450,70 @@ func parseClaudeListModelsOutput(output []byte) ([]core.ModelInfo, error) {
 		return nil, fmt.Errorf("read claude output: %w", err)
 	}
 	return nil, fmt.Errorf("claude did not answer the list_models request (Claude Code may be too old)")
+}
+
+func claudeListedModelsToInfos(listed []claudeListedModel) []core.ModelInfo {
+	models := make([]core.ModelInfo, 0, len(listed))
+	seen := make(map[string]bool, len(listed))
+	resolved := make(map[string]bool, len(listed))
+	add := func(id string, m claudeListedModel) {
+		id = strings.TrimSpace(id)
+		if !validClaudeModelID(id) || seen[id] {
+			return
+		}
+		seen[id] = true
+		info := core.ModelInfo{ID: id, DisplayName: claudeModelName(m), OtherVersion: m.Overflow, OwnedBy: "anthropic", InputPrice: -1, OutputPrice: -1}
+		if m.SupportsEffort {
+			info.ReasoningEfforts = cloneEfforts(m.SupportedEffortLevels)
+		}
+		if m.Disabled {
+			info.UnavailableReason = strings.TrimSpace(m.Description)
+			if info.UnavailableReason == "" {
+				info.UnavailableReason = "Unavailable in Claude Code"
+			}
+		} else {
+			resolved[strings.TrimSpace(m.ResolvedModel)] = true
+		}
+		models = append(models, info)
+	}
+	var defaultModel *claudeListedModel
+	for i, m := range listed {
+		if strings.TrimSpace(m.Value) == claudeDefaultModelValue {
+			defaultModel = &listed[i]
+			continue
+		}
+		add(m.Value, m)
+	}
+	if defaultModel != nil && !resolved[strings.TrimSpace(defaultModel.ResolvedModel)] {
+		add(defaultModel.ResolvedModel, *defaultModel)
+	}
+	return models
+}
+
+// claudeVersionedID matches full model IDs such as "claude-opus-5-5" and
+// "claude-haiku-4-5-20251001".
+var claudeVersionedID = regexp.MustCompile(`^claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$`)
+
+// claudeModelName returns a name that says which version an entry selects.
+// Signed-out listings name an alias just "Opus", and the default entry never
+// names its model, so those are named after the model they resolve to.
+func claudeModelName(m claudeListedModel) string {
+	name, resolved := strings.TrimSpace(m.DisplayName), strings.TrimSpace(m.ResolvedModel)
+	isDefault := strings.TrimSpace(m.Value) == claudeDefaultModelValue
+	if !isDefault && strings.ContainsAny(name, "0123456789") {
+		return name
+	}
+	if id := claudeVersionedID.FindStringSubmatch(resolved); id != nil {
+		versioned := strings.ToUpper(id[1][:1]) + id[1][1:] + " " + id[2]
+		if id[3] != "" {
+			versioned += "." + id[3]
+		}
+		return versioned
+	}
+	if isDefault {
+		return resolved
+	}
+	return name
 }
 
 // validClaudeModelID rejects IDs that could corrupt completion output or the

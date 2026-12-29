@@ -28,7 +28,7 @@ func (s *serveServer) ResolveMentionCatalog(provider string, live bool, now time
 		refresh = func(ctx context.Context) []mentions.ModelOption {
 			ctx, cancel := s.contextWithShutdown(ctx)
 			defer cancel()
-			if models := s.listGeminiModels(ctx, provider, catalog); ctx.Err() == nil && len(models) != 0 {
+			if models := s.listGeminiModels(ctx, catalog); ctx.Err() == nil && len(models) != 0 {
 				return llm.MentionModelOptions(s.cfgRef, provider, models)
 			}
 			return nil

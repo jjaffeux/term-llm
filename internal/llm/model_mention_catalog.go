@@ -117,14 +117,11 @@ func discoveryModelFacts(cfg *config.Config, provider string, model core.ModelIn
 
 // MentionModelOptions turns model facts into safe, insertable references.
 func MentionModelOptions(cfg *config.Config, provider string, raw []core.ModelInfo) []core.ModelMentionOption {
-	models := DiscoveryModelCatalog(cfg, provider, raw)
+	models := core.SelectableModels(DiscoveryModelCatalog(cfg, provider, raw))
 	split := discoveryEffortSplitter(cfg, provider)
 	check := providerModelCheck(cfg, provider)
 	options := make([]core.ModelMentionOption, 0, len(models))
 	for _, model := range models {
-		if model.UnavailableReason != "" {
-			continue
-		}
 		name := model.DisplayName
 		if entry, ok := config.ModelConfigForProviderModel(cfg, provider, model.ID); ok && strings.TrimSpace(entry.Alias) != "" {
 			name = config.DisplayModelForProviderModel(cfg, provider, model.ID)

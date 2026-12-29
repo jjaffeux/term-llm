@@ -38,13 +38,13 @@ func TestRowsNameClaudeModelsByVersion(t *testing.T) {
 	}
 }
 
-func TestClaudeListingsExpireSooner(t *testing.T) {
+func TestClaudeListingsAreReusedForLessTime(t *testing.T) {
 	cfg := &config.Config{Providers: map[string]config.ProviderConfig{
 		"claude-bin": {}, "work": {Type: config.ProviderTypeClaudeBin}, "openai": {},
 	}}
 	for _, name := range []string{"claude-bin", "work"} {
-		if TTL(cfg, name) >= TTL(cfg, "openai") {
-			t.Errorf("%s TTL = %s, want shorter than %s", name, TTL(cfg, name), TTL(cfg, "openai"))
+		if FreshFor(cfg, name) >= FreshFor(cfg, "openai") {
+			t.Errorf("%s is reused for %s, want shorter than %s", name, FreshFor(cfg, name), FreshFor(cfg, "openai"))
 		}
 	}
 }

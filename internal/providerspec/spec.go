@@ -70,6 +70,13 @@ type Spec struct {
 	ModelListing            ModelListing
 	HeaderPolicy            HeaderPolicy
 	ModelListTimeoutSeconds int
+	// ModelListFreshSeconds is how long the web server reuses a listing; zero
+	// uses its default. Keep it short when a login or update outside term-llm
+	// changes the models.
+	ModelListFreshSeconds int
+	// ShowListedModelNames labels web picker entries with the listed display
+	// names, for providers whose model IDs do not say which version they select.
+	ShowListedModelNames bool
 	// FixedToolBridge marks CLI-backed providers whose tool set is fixed by an
 	// external bridge (tool discovery cannot add or remove tools).
 	FixedToolBridge bool
@@ -359,7 +366,7 @@ var specs = []Spec{
 		Credential:  CredentialOAuth, Setup: "run term-llm auth login copilot",
 	},
 	{
-		Name: "claude-bin", ModelListing: ModelListingClaudeBin, ModelListTimeoutSeconds: 45, FixedToolBridge: true, BridgeDefersTools: true, CredentialLabel: "claude-bin CLI (no key needed)", Aliases: []string{"claude cli"}, Type: TypeClaudeBin, HeaderPolicy: HeaderPolicyExternal, Availability: AvailabilityClaude, Wizard: WizardSpec{Order: 5, Label: "Claude Code CLI - local credentials", Hint: "install Claude Code CLI"},
+		Name: "claude-bin", ModelListing: ModelListingClaudeBin, ModelListTimeoutSeconds: 45, ModelListFreshSeconds: 30, ShowListedModelNames: true, FixedToolBridge: true, BridgeDefersTools: true, CredentialLabel: "claude-bin CLI (no key needed)", Aliases: []string{"claude cli"}, Type: TypeClaudeBin, HeaderPolicy: HeaderPolicyExternal, Availability: AvailabilityClaude, Wizard: WizardSpec{Order: 5, Label: "Claude Code CLI - local credentials", Hint: "install Claude Code CLI"},
 		Defaults:    []DefaultField{{"model", "sonnet"}, {"fast_model", "haiku"}},
 		Description: "Local Claude Code credentials (claude-bin CLI)",
 		Credential:  CredentialNone, Setup: "install Claude Code (claude on PATH)",

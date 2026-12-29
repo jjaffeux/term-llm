@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -480,6 +481,11 @@ type ModelInfo struct {
 	ReasoningEfforts       []string           `json:"reasoning_efforts,omitempty"`
 	DefaultReasoningEffort string             `json:"default_reasoning_effort,omitempty"`
 	ReasoningModes         []string           `json:"reasoning_modes,omitempty"`
+}
+
+// SelectableModels returns the models that can be used now.
+func SelectableModels(models []ModelInfo) []ModelInfo {
+	return slices.DeleteFunc(slices.Clone(models), func(m ModelInfo) bool { return m.UnavailableReason != "" })
 }
 
 func SystemText(text string) Message {
