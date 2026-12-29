@@ -401,7 +401,7 @@
     width: max-content;
     vertical-align: top;
     transform: translateX(min(0px, max(var(--title-scroll), 100cqw - 100%)));
-    transition: --title-scroll 100s linear 0.4s;
+    transition: --title-scroll 100s linear(0, 0.0008 0.5%, 0.0034 1%, 0.0076 1.5%, 1) 0.4s;
   }
 }
 
