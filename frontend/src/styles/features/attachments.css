@@ -1,7 +1,5 @@
 /* Drop zone, message attachments and inline video. */
 
-/* Covers the whole chat column and takes the pointer, so previews in iframes
-   underneath cannot swallow the drop. */
 .drop-overlay {
   position: absolute;
   inset: 0;
@@ -20,8 +18,6 @@
   padding: 0.4rem 0.9rem;
   border-radius: var(--radius-full);
   background: var(--accent-green);
-
-  /* Dark in both themes: white on the green misses AA contrast. */
   color: #0d0d0d;
   font-weight: 600;
   pointer-events: none;
