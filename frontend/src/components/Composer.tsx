@@ -17,6 +17,7 @@ import {
   type Completion,
   type MentionSearchResponse,
 } from '../domain/completions';
+import { composerOpen } from './composer-open';
 import { overlayManager } from '../platform/overlay-manager';
 import { DeferredVoiceOperation } from '../platform/deferred-voice';
 import type { VoiceSnapshot } from '../platform/voice';
@@ -359,13 +360,7 @@ function LocalUnconfirmedSends({ standalone = false }: { standalone?: boolean })
 export function Composer() {
   const store = useStore();
   useThinkingShortcut(store.thinking);
-  const session = store.activeSession.value;
-  const delegated = Boolean(session?.delegated || session?.parentSessionId);
-  return delegated && !store.runActive.value ? (
-    <LocalUnconfirmedSends standalone />
-  ) : (
-    <ConversationComposer />
-  );
+  return composerOpen(store) ? <ConversationComposer /> : <LocalUnconfirmedSends standalone />;
 }
 
 function ConversationComposer() {

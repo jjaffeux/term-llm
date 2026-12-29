@@ -1,14 +1,33 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useStore } from '../app/context';
-
-const fileTransfer = (event: DragEvent) =>
-  event.dataTransfer?.types.includes('Files') ? event.dataTransfer : null;
+import { composerOpen } from './composer-open';
 
 export function ChatPane({ children }: { children: ComponentChildren }) {
   const store = useStore();
   const [dragging, setDragging] = useState(false);
-  const canAttach = store.composer.attachmentsAllowed.value;
+  const canAttach = store.composer.attachmentsAllowed.value && composerOpen(store);
+  // Chromium offers an image dragged from this page as a file too.
+  const pageDrag = useRef<Node | null>(null);
+  useEffect(() => {
+    const start = (event: DragEvent) => {
+      pageDrag.current = event.target as Node;
+    };
+    const end = () => {
+      pageDrag.current = null;
+    };
+    document.addEventListener('dragstart', start);
+    document.addEventListener('dragend', end);
+    return () => {
+      document.removeEventListener('dragstart', start);
+      document.removeEventListener('dragend', end);
+    };
+  }, []);
+  const fileTransfer = (event: DragEvent) => {
+    // A source removed mid-drag never reports dragend, so it must not block later drops.
+    if (pageDrag.current?.isConnected) return null;
+    return event.dataTransfer?.types.includes('Files') ? event.dataTransfer : null;
+  };
   const trackFiles = (event: DragEvent) => {
     const transfer = fileTransfer(event);
     if (!transfer) return;
@@ -27,7 +46,7 @@ export function ChatPane({ children }: { children: ComponentChildren }) {
         const transfer = fileTransfer(event);
         if (!transfer) return;
         event.preventDefault();
-        store.addAttachments(transfer.files);
+        if (canAttach) store.addAttachments(transfer.files);
       }}
     >
       {children}

@@ -1,6 +1,7 @@
 import { createEvent, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, expect, it } from 'vitest';
 import { StoreContext } from '../app/context';
+import type { Session } from '../domain/types';
 import { AppStore } from '../stores/app-store';
 import { testConfig } from '../stores/store-test-fixtures';
 import { ChatPane } from './ChatPane';
@@ -13,8 +14,12 @@ const files = { types: ['Files'], files: [file] };
 const attachedNames = () => store.attachments.value.map((attachment) => attachment.name);
 const overlay = () => screen.queryByText('Drop files here');
 
-function setup(config: Partial<typeof testConfig> = {}) {
+function setup(config: Partial<typeof testConfig> = {}, session?: Session) {
   store = new AppStore({ ...testConfig, ...config });
+  if (session) {
+    store.sessions.value = [session];
+    store.activeSessionId.value = session.id;
+  }
   render(
     <StoreContext.Provider value={store}>
       <ChatPane>
@@ -72,4 +77,42 @@ it('blocks the drop without attaching when uploads are not granted', () => {
   fireEvent(message, drop);
   expect(drop.defaultPrevented).toBe(true);
   expect(attachedNames()).toEqual([]);
+});
+
+it('blocks the drop in an idle delegated session, which has no composer', () => {
+  const message = setup({}, {
+    id: 'child',
+    title: 'Child',
+    parentSessionId: 'parent',
+    delegated: true,
+    messages: [],
+  } as unknown as Session);
+  expect(store.activeSession.value?.id).toBe('child');
+  fireEvent.dragEnter(message, { dataTransfer: files });
+  expect(overlay()).toBeNull();
+  const drop = createEvent.drop(message, { dataTransfer: files });
+  fireEvent(message, drop);
+  expect(drop.defaultPrevented).toBe(true);
+  expect(attachedNames()).toEqual([]);
+});
+
+it('ignores an image dragged from the page, then accepts files again', () => {
+  const message = setup();
+  fireEvent.dragStart(message, { dataTransfer: files });
+  fireEvent.dragEnter(message, { dataTransfer: files });
+  expect(overlay()).toBeNull();
+  fireEvent.drop(message, { dataTransfer: files });
+  expect(attachedNames()).toEqual([]);
+  fireEvent.dragEnd(message);
+  fireEvent.drop(message, { dataTransfer: files });
+  expect(attachedNames()).toEqual(['note.txt']);
+});
+
+it('accepts files after a page drag whose source was removed', () => {
+  const message = setup();
+  const source = document.body.appendChild(document.createElement('img'));
+  fireEvent.dragStart(source, { dataTransfer: files });
+  source.remove();
+  fireEvent.drop(message, { dataTransfer: files });
+  expect(attachedNames()).toEqual(['note.txt']);
 });
