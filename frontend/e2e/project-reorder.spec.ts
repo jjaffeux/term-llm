@@ -582,3 +582,22 @@ test('a session row scrolls a long title and swaps its spinner for pin and archi
   expect(again.after).toBeGreaterThan(100);
   await atEnd().toMatchObject({ after: 0 });
 });
+
+test('New chat has the same hover box as a chat row', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'mouse hover');
+  await openApp(page);
+  const hovered = async (button: Locator) => {
+    await button.hover();
+    await expect(button).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await button.evaluate((node) =>
+      Promise.all(node.getAnimations().map((animation) => animation.finished)),
+    );
+    return button.evaluate((node) => {
+      const { backgroundColor, borderColor, borderRadius } = getComputedStyle(node);
+      const { left, width, height } = node.getBoundingClientRect();
+      return { backgroundColor, borderColor, borderRadius, left, width, height };
+    });
+  };
+  const row = projectGroup(page, 'prj-beta').locator('.session-btn').first();
+  expect(await hovered(page.locator('#newChatBtn'))).toEqual(await hovered(row));
+});

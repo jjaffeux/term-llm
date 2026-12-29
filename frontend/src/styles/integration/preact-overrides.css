@@ -483,7 +483,10 @@ a.message-file:focus-visible {
     padding-top: 0.25rem;
   }
 
-  .session-btn {
+  .session-btn,
+  .new-chat-btn,
+  .widgets-sidebar-btn,
+  .hub-agent-link {
     min-height: 44px;
   }
 
