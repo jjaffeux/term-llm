@@ -79,6 +79,7 @@ export type IconName =
   | 'trash'
   | 'type'
   | 'unarchive'
+  | 'unpin'
   | 'widgets'
   | 'wrench';
 

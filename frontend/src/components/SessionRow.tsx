@@ -192,13 +192,13 @@ export function SessionRow({
       </button>
       <div class="session-row-menu">
         <button
-          class={`session-row-action ${session.pinned ? 'is-pinned' : ''}`}
+          class="session-row-action"
           type="button"
           aria-label={`${pin.label} ${session.title}`}
           title={pin.label}
           onClick={pin.run}
         >
-          <Icon class="glyph-icon" name="pin" />
+          <Icon class="glyph-icon" name={session.pinned ? 'unpin' : 'pin'} />
         </button>
         <button
           class="session-row-action"

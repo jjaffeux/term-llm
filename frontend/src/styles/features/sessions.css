@@ -349,10 +349,6 @@
   height: 1rem;
 }
 
-.session-row-action.is-pinned svg {
-  fill: currentcolor;
-}
-
 .session-row-action:hover {
   background: var(--surface-3);
   color: var(--text);

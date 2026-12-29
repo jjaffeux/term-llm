@@ -35,6 +35,7 @@
   <symbol id="microphone" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></symbol>
   <symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></symbol>
   <symbol id="pin" viewBox="0 0 24 24"><path d="M12 16.5V21"/><path d="M9 4h6l-.8 6 3.3 3.2v2.3h-11v-2.3L9.8 10Z"/></symbol>
+  <symbol id="unpin" viewBox="0 0 24 24"><path d="M12 16.5V21"/><path d="M9.45 7.4 9 4h6l-.8 6 3.3 3.2v.6"/><path d="m8.6 11.2-2.1 2v2.3h6.6"/><path d="m4 4 16 16"/></symbol>
   <symbol id="restore" viewBox="0 0 24 24"><path d="M9 4v5H4"/><path d="m9 9-6-6"/><path d="M15 4v5h5"/><path d="m15 9 6-6"/><path d="M9 20v-5H4"/><path d="m9 15-6 6"/><path d="M15 20v-5h5"/><path d="m15 15 6 6"/></symbol>
   <symbol id="send" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></symbol>
   <symbol id="settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1v.1h-4V21a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1-.4h-.1v-4H3A1.7 1.7 0 0 0 4.6 8.5a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1v-.1h4V3a1.7 1.7 0 0 0 1.1 1.6 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.38.29.62.72.6 1.2v3.6c.02.48-.22.91-.6 1.2Z"/></symbol>

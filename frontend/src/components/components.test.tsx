@@ -7688,6 +7688,21 @@ describe('Preact-owned chat surfaces', () => {
     expect(items()).toEqual(['Rename', 'Inspect', 'Assign project…', 'Pin', 'Archive']);
   });
 
+  it.each([
+    [false, 'Pin Test', 'pin'],
+    [true, 'Unpin Test', 'unpin'],
+  ])('shows the matching pin icon when pinned is %s', (pinned, name, icon) => {
+    const store = createStore();
+    store.sessions.value = [{ ...store.sessions.value[0], pinned }];
+    render(
+      <StoreContext.Provider value={store}>
+        <Sidebar />
+      </StoreContext.Provider>,
+    );
+    const use = screen.getByRole('button', { name }).querySelector('use');
+    expect(use?.getAttribute('href')).toMatch(new RegExp(`#${icon}$`));
+  });
+
   it('renames a conversation on double click', () => {
     const store = createStore();
     render(
