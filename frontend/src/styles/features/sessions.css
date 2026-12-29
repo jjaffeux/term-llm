@@ -412,7 +412,7 @@
       #000 calc(var(--title-offset) + 100cqw - var(--title-fade)),
       transparent calc(var(--title-offset) + 100cqw)
     );
-    animation: title-scroll 100s linear 0.4s forwards;
+    animation: title-scroll 100s linear 0.1s forwards;
   }
 }
 
