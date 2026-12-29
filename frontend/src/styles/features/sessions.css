@@ -282,6 +282,12 @@
   initial-value: 0;
 }
 
+@keyframes title-scroll {
+  to {
+    --title-scroll: -4500px;
+  }
+}
+
 .session-title {
   flex: 1;
   container-type: inline-size;
@@ -394,14 +400,12 @@
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .session-row:is(:hover, .menu-open, :has(:focus-visible)) .session-title-text {
-    --title-scroll: -4500px;
-
+  .session-row:hover .session-title-text {
     display: inline-block;
     width: max-content;
     vertical-align: top;
     transform: translateX(min(0px, max(var(--title-scroll), 100cqw - 100%)));
-    transition: --title-scroll 100s linear(0, 0.0008 0.5%, 0.0034 1%, 0.0076 1.5%, 1) 0.4s;
+    animation: title-scroll 100s linear(0, 0.0008 0.5%, 0.0034 1%, 0.0076 1.5%, 1) 0.4s forwards;
   }
 }
 

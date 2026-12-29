@@ -574,4 +574,11 @@ test('a session row scrolls a long title and swaps its spinner for pin and archi
 
   await page.mouse.move(800, 500);
   await expect.poll(async () => (await hiddenTitle()).before).toBe(0);
+
+  await row.hover();
+  await expect(row.locator('.session-row-action').first()).toHaveCSS('opacity', '1');
+  const again = await hiddenTitle();
+  expect(again.before).toBeLessThan(20);
+  expect(again.after).toBeGreaterThan(100);
+  await atEnd().toMatchObject({ after: 0 });
 });
