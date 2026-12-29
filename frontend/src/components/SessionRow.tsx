@@ -8,14 +8,6 @@ import { Icon } from './Icon';
 import { SessionMenu, type SessionAction, type SessionMenuPlacement } from './SessionMenu';
 import { reorderKeyOffset, type ReorderControls } from './useReorderableList';
 
-const TITLE_SCROLL_PIXELS_PER_SECOND = 45;
-
-function measureTitleOverflow(title: HTMLElement) {
-  const overflow = title.scrollWidth - title.clientWidth;
-  title.style.setProperty('--title-shift', `${-overflow}px`);
-  title.style.setProperty('--title-time', `${overflow / TITLE_SCROLL_PIXELS_PER_SECOND}s`);
-}
-
 function useSessionActivity(session: Session) {
   const store = useStore();
   const localPendingInteractionCount = useMemo(
@@ -83,7 +75,6 @@ export function SessionRow({
   const reorderable = Boolean(pinned && pinned.count > 1);
   const row = useRef<HTMLDivElement>(null);
   const [archiving, setArchiving] = useState(false);
-  const title = useRef<HTMLSpanElement>(null);
   const [menu, setMenu] = useState<SessionMenuPlacement | null>(null);
   const menuID = useId();
   const active = store.activeSessionId.value === session.id;
@@ -146,7 +137,6 @@ export function SessionRow({
       data-reorder-id={pinned ? session.id : undefined}
       data-session-id={session.id}
       data-session-agent={session.agent || undefined}
-      onPointerEnter={() => title.current && measureTitleOverflow(title.current)}
     >
       <button
         class={`session-btn ${active ? 'active' : ''}`}
@@ -187,13 +177,15 @@ export function SessionRow({
           pinned!.move(offset, 'row');
         }}
       >
-        <span ref={title} class="session-title">
-          {fork && (
-            <>
-              <Icon name="fork" class="glyph-icon session-fork-icon" />{' '}
-            </>
-          )}
-          {session.title || session.name || 'New chat'}
+        <span class="session-title">
+          <span class="session-title-text">
+            {fork && (
+              <>
+                <Icon name="fork" class="glyph-icon session-fork-icon" />{' '}
+              </>
+            )}
+            {session.title || session.name || 'New chat'}
+          </span>
         </span>
         <Facepile session={session} viewer={store.viewer.value} />
         {attentionLabel && <span class="session-status" aria-hidden="true" />}

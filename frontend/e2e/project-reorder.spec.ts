@@ -553,13 +553,25 @@ test('a session row scrolls a long title and swaps its spinner for pin and archi
   await row.hover();
   await expect(row.locator('.session-status')).toBeHidden();
   await expect(row.locator('.session-row-action').first()).toHaveCSS('opacity', '1');
-  const indent = () => title.evaluate((node) => parseFloat(getComputedStyle(node).textIndent));
-  await expect.poll(indent, { timeout: 15_000 }).toBeLessThan(-100);
-  const end = await title.evaluate((node) =>
-    parseFloat(node.style.getPropertyValue('--title-shift')),
+  const hiddenTitle = () =>
+    title.evaluate((node) => {
+      const text = node.querySelector('.session-title-text')!.getBoundingClientRect();
+      const visible = node.getBoundingClientRect();
+      return {
+        before: Math.round(visible.left - text.left),
+        after: Math.round(text.right - visible.right),
+      };
+    });
+  const atEnd = () => expect.poll(hiddenTitle, { timeout: 15_000 });
+  await atEnd().toMatchObject({ after: 0 });
+  expect((await hiddenTitle()).before).toBeGreaterThan(100);
+  expect((await box(title)).x + (await box(title)).width).toBeLessThanOrEqual(
+    (await box(row.locator('.session-row-action').first())).x,
   );
-  await expect.poll(indent, { timeout: 15_000 }).toBe(end);
+
+  await title.locator('.session-title-text').evaluate((node) => node.append(' and then some'));
+  await atEnd().toMatchObject({ after: 0 });
 
   await page.mouse.move(800, 500);
-  await expect.poll(indent).toBe(0);
+  await expect.poll(async () => (await hiddenTitle()).before).toBe(0);
 });

@@ -276,8 +276,15 @@
   background: var(--surface-2);
 }
 
+@property --title-scroll {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0;
+}
+
 .session-title {
   flex: 1;
+  container-type: inline-size;
   min-width: 0;
   overflow: hidden;
   font-size: 0.9rem;
@@ -391,10 +398,14 @@
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .session-row:hover .session-title {
-    text-indent: var(--title-shift, 0);
-    text-overflow: clip;
-    transition: text-indent var(--title-time, 0s) linear 0.4s;
+  .session-row:is(:hover, .menu-open, :has(:focus-visible)) .session-title-text {
+    --title-scroll: -4500px;
+
+    display: inline-block;
+    width: max-content;
+    vertical-align: top;
+    transform: translateX(min(0px, max(var(--title-scroll), 100cqw - 100%)));
+    transition: --title-scroll 100s linear 0.4s;
   }
 }
 
