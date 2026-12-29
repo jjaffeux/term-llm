@@ -111,7 +111,7 @@ func (s *serveServer) setCachedModelsForProvider(name string, models []core.Mode
 		return
 	default:
 	}
-	s.modelsCache.Store(name, models, time.Now())
+	s.modelsCache.Store(name, models, time.Now(), modelcatalog.TTL(s.cfgRef, name))
 }
 
 func (s *serveServer) getModelsProvider(name string) (core.Provider, string, error) {

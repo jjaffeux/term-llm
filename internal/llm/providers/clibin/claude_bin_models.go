@@ -31,7 +31,8 @@ const (
 	claudeListModelsRequestID = "term-llm-list-models"
 	// claudeDefaultModelValue is Claude Code's "Default (recommended)" entry.
 	// term-llm disables the feature flags that resolve it, so it would not
-	// select the same model here; the model it resolves to is listed instead.
+	// select the same model here; the model it resolves to is listed instead,
+	// unless another entry already selects that model.
 	claudeDefaultModelValue = "default"
 	// claudeRefreshAttemptKey records the last completion-driven listing so a
 	// failing or slow claude is not respawned on every tab press.
@@ -202,7 +203,10 @@ func RefreshClaudeBinCacheSync(models []core.ModelInfo) {
 	writeClaudeModelCache(claudeBinModelCacheKey, models)
 }
 
+// writeClaudeModelCache leaves out models this Claude Code cannot run, so
+// completion and offline pickers never offer them.
 func writeClaudeModelCache(key string, models []core.ModelInfo) {
+	models = slices.DeleteFunc(slices.Clone(models), func(m core.ModelInfo) bool { return m.UnavailableReason != "" })
 	if len(models) != 0 {
 		_ = cache.WriteModelInfoCache(key, modelInfosToCache(models))
 	}
@@ -397,6 +401,8 @@ type claudeListedModel struct {
 	ResolvedModel         string   `json:"resolvedModel"`
 	DisplayName           string   `json:"displayName"`
 	Description           string   `json:"description"`
+	Disabled              bool     `json:"disabled"`
+	Overflow              bool     `json:"overflow"` // Kept out of Claude Code's main list.
 	SupportsEffort        bool     `json:"supportsEffort"`
 	SupportedEffortLevels []string `json:"supportedEffortLevels"`
 }
@@ -440,39 +446,6 @@ func parseClaudeListModelsOutput(output []byte) ([]core.ModelInfo, error) {
 		return nil, fmt.Errorf("read claude output: %w", err)
 	}
 	return nil, fmt.Errorf("claude did not answer the list_models request (Claude Code may be too old)")
-}
-
-func claudeListedModelsToInfos(listed []claudeListedModel) []core.ModelInfo {
-	models := make([]core.ModelInfo, 0, len(listed))
-	seen := make(map[string]bool, len(listed))
-	add := func(id, displayName string, m claudeListedModel) {
-		id = strings.TrimSpace(id)
-		if !validClaudeModelID(id) || seen[id] {
-			return
-		}
-		seen[id] = true
-		info := core.ModelInfo{ID: id, DisplayName: strings.TrimSpace(displayName), OwnedBy: "anthropic", InputPrice: -1, OutputPrice: -1}
-		if m.SupportsEffort {
-			info.ReasoningEfforts = cloneEfforts(m.SupportedEffortLevels)
-		}
-		models = append(models, info)
-	}
-	var defaultModel *claudeListedModel
-	for i, m := range listed {
-		if strings.TrimSpace(m.Value) == claudeDefaultModelValue {
-			defaultModel = &listed[i]
-			continue
-		}
-		add(m.Value, m.DisplayName, m)
-	}
-	if defaultModel != nil {
-		name := defaultModel.Description
-		if name == "" {
-			name = defaultModel.ResolvedModel
-		}
-		add(defaultModel.ResolvedModel, name, *defaultModel)
-	}
-	return models
 }
 
 // validClaudeModelID rejects IDs that could corrupt completion output or the

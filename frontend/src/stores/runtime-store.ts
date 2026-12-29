@@ -260,6 +260,15 @@ export class RuntimeStore {
     return this.loadModels(provider);
   }
 
+  /**
+   * Refreshes the list behind an opened picker, which keeps showing the last
+   * one meanwhile. The server decides whether its own copy is still fresh.
+   */
+  refreshPicker(): void {
+    const provider = this.selectedProvider.peek();
+    if (this.modelCatalogs.peek()[provider]) void this.loadModels(provider).catch(() => undefined);
+  }
+
   /** Concurrent loads of the same provider share one request. */
   loadModels(provider = this.selectedProvider.value): Promise<void> {
     const fingerprint = this.catalogFingerprint(provider);

@@ -122,6 +122,9 @@ func MentionModelOptions(cfg *config.Config, provider string, raw []core.ModelIn
 	check := providerModelCheck(cfg, provider)
 	options := make([]core.ModelMentionOption, 0, len(models))
 	for _, model := range models {
+		if model.UnavailableReason != "" {
+			continue
+		}
 		name := model.DisplayName
 		if entry, ok := config.ModelConfigForProviderModel(cfg, provider, model.ID); ok && strings.TrimSpace(entry.Alias) != "" {
 			name = config.DisplayModelForProviderModel(cfg, provider, model.ID)

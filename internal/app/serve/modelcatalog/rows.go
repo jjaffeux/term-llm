@@ -27,6 +27,15 @@ func Rows(cfg *config.Config, provider string, models []core.ModelInfo) []map[st
 				return "term-llm"
 			}(),
 		}
+		if name := listedName(cfg, provider, m); name != "" {
+			item["display_name"] = name
+		}
+		if m.OtherVersion {
+			item["other_version"] = true
+		}
+		if m.UnavailableReason != "" {
+			item["unavailable_reason"] = m.UnavailableReason
+		}
 		if modelConfig, ok := config.ModelConfigForProviderModel(cfg, provider, m.ID); ok {
 			if alias := strings.TrimSpace(modelConfig.Alias); alias != "" {
 				item["display_name"] = alias
@@ -72,4 +81,24 @@ func Rows(cfg *config.Config, provider string, models []core.ModelInfo) []map[st
 		items = append(items, item)
 	}
 	return items
+}
+
+// listedName labels Claude Code models with the version they select, keeping a
+// moving alias visible: "Opus 5.6 (opus)". Other providers show model IDs.
+func listedName(cfg *config.Config, provider string, m core.ModelInfo) string {
+	if m.DisplayName == "" || !isClaudeBin(cfg, provider) {
+		return ""
+	}
+	if llm.IsMovingModelAlias(cfg, provider, m.ID) {
+		return m.DisplayName + " (" + m.ID + ")"
+	}
+	return m.DisplayName
+}
+
+func isClaudeBin(cfg *config.Config, provider string) bool {
+	var explicit config.ProviderType
+	if cfg != nil {
+		explicit = cfg.Providers[provider].Type
+	}
+	return config.InferProviderType(provider, explicit) == config.ProviderTypeClaudeBin
 }
