@@ -3,8 +3,11 @@
 /* Project navigator */
 .project-group {
   position: relative;
-  margin: 0.3rem 0;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.project-group + .project-group {
+  margin-top: 0.25rem;
 }
 
 /* Projects reorder like pinned conversations (see sessions.css), dragged by
@@ -37,7 +40,7 @@
   align-items: center;
   gap: 0.15rem;
   min-width: 0;
-  padding-inline: 0;
+  padding-inline: var(--sidebar-row-gutter) var(--sidebar-edge);
 }
 
 .project-group-label {
@@ -55,7 +58,7 @@
   justify-content: flex-start;
   gap: 0.35rem;
   height: 2.15rem;
-  padding: 0.48rem 0.75rem;
+  padding: 0.48rem var(--sidebar-row-inset);
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
@@ -103,8 +106,8 @@
   border: 0;
   background: transparent;
   color: var(--text-muted);
-  min-width: 2rem;
-  min-height: 2rem;
+  min-width: 28px;
+  min-height: 28px;
   border-radius: var(--radius-md);
   cursor: pointer;
   opacity: 0;
@@ -138,10 +141,6 @@
 
 .project-group.archived {
   opacity: 0.82;
-}
-
-.project-session-list {
-  padding: 0.12rem 0 0.35rem;
 }
 
 .project-session-list.is-opening {
@@ -186,7 +185,7 @@
 
 .sidebar-empty {
   color: var(--text-muted);
-  padding: 1rem 0.5rem;
+  padding: 1rem var(--sidebar-edge);
 }
 
 .project-assign-modal {

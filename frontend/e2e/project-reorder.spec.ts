@@ -34,7 +34,7 @@ const byActivity = (left: Conversation, right: Conversation) => left.minutesAgo 
  * with activity: Alpha, the first project, has the oldest conversations and is
  * much taller than the others once expanded.
  */
-async function mockProjectAPI(page: Page) {
+async function mockProjectAPI(page: Page, { longTitle }: { longTitle?: string } = {}) {
   const projects: ProjectFixture[] = [
     {
       id: 'prj-alpha',
@@ -56,6 +56,7 @@ async function mockProjectAPI(page: Page) {
       conversations: conversations('gamma', 'Gamma task', 1, 5),
     },
   ];
+  if (longTitle) projects[2].conversations[0].title = longTitle;
   const loose = conversations('loose', 'Loose chat', 1, 60);
   const numbers = new Map(
     [...projects.flatMap((project) => project.conversations), ...loose].map((entry, index) => [
@@ -476,4 +477,89 @@ test('lifts a project by long press on its header in the mobile drawer; taps and
   await expect(projectGroup(page, 'prj-alpha')).not.toHaveClass(/is-dragging/);
   await expect(projectNames(page)).toHaveText(['Beta project', 'Alpha project', 'Gamma project']);
   expect(api.saved).toHaveLength(1);
+});
+
+test('sidebar icons, headings, projects and chats share two left edges and one right edge', async ({
+  page,
+}, testInfo) => {
+  const mobile = testInfo.project.name === 'mobile';
+  await openApp(page);
+  if (mobile) await page.locator('.mobile-menu').click();
+  await expect(conversationTitles(page, 'prj-alpha').first()).toBeVisible();
+
+  const edges = () =>
+    page.evaluate(() => {
+      const sidebar = document.querySelector('.sidebar-panel')!.getBoundingClientRect();
+      const rects = (selector: string, text = false) =>
+        [...document.querySelectorAll(`.sidebar-panel ${selector}`)].map((element) => {
+          if (!text) return element.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect();
+        });
+      const left = (list: DOMRect[]) => list.map((rect) => Math.round(rect.left - sidebar.left));
+      const right = (list: DOMRect[]) => list.map((rect) => Math.round(sidebar.right - rect.right));
+      return {
+        outer: [
+          ...left(rects('.sidebar-header > .icon-btn')),
+          ...left(rects('.sidebar-search-input')),
+          ...left(rects('.sidebar-view-switch')),
+          ...left(rects('.sidebar-action-icon')),
+          ...left(rects('.session-group-toggle > span:first-child', true)),
+          ...left(rects('.project-group-label', true)),
+        ],
+        inner: left(rects('.session-title', true)),
+        right: [
+          ...right(rects('.sidebar-search-input')),
+          ...right(rects('.sidebar-view-switch')),
+          ...right(rects('.project-group-action')),
+          ...right(rects('.session-row-menu')),
+        ],
+      };
+    });
+  await expect
+    .poll(async () =>
+      Object.values(await edges()).map((values) => [values.length > 3, new Set(values).size]),
+    )
+    .toEqual([
+      [true, 1],
+      [true, 1],
+      [true, 1],
+    ]);
+});
+
+test('a session row scrolls a long title and swaps its spinner for pin and archive on hover', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'mouse hover');
+  await mockProjectAPI(page, {
+    longTitle: 'A conversation title far too long to fit on a single sidebar line',
+  });
+  await page.addInitScript(() => localStorage.setItem('term_llm_sidebar_view', 'projects'));
+  await page.goto('./');
+  const row = projectGroup(page, 'prj-beta').locator('.session-row').first();
+  const title = row.locator('.session-title');
+  await expect(title).toBeVisible();
+  await row.evaluate((element) => {
+    element.classList.add('is-active');
+    const status = document.createElement('span');
+    status.className = 'session-status';
+    element.querySelector('.session-btn')!.append(status);
+  });
+  expect((await box(row)).height).toBeLessThan(40);
+  await expect(row.locator('.session-status')).toBeVisible();
+  await expect(row.locator('.session-row-action').first()).toHaveCSS('opacity', '0');
+
+  await row.hover();
+  await expect(row.locator('.session-status')).toBeHidden();
+  await expect(row.locator('.session-row-action').first()).toHaveCSS('opacity', '1');
+  const indent = () => title.evaluate((node) => parseFloat(getComputedStyle(node).textIndent));
+  await expect.poll(indent, { timeout: 15_000 }).toBeLessThan(-100);
+  const end = await title.evaluate((node) =>
+    parseFloat(node.style.getPropertyValue('--title-shift')),
+  );
+  await expect.poll(indent, { timeout: 15_000 }).toBe(end);
+
+  await page.mouse.move(800, 500);
+  await expect.poll(indent).toBe(0);
 });

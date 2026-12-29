@@ -44,7 +44,7 @@ async function mockPinnedFirstPage(page: Page, projects: boolean) {
 }
 
 for (const projects of [false, true]) {
-  test(`loads Yesterday with only pins and no Today (projects: ${projects})`, async ({
+  test(`loads unpinned chats when the first page holds only pins (projects: ${projects})`, async ({
     page,
   }, testInfo) => {
     const pageCalls = await mockPinnedFirstPage(page, projects);
@@ -58,8 +58,9 @@ for (const projects of [false, true]) {
       element.scrollTop = element.scrollHeight;
     });
     await expect(page.getByRole('button', { name: 'Yesterday chat', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Yesterday', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: projects ? 'Chat' : 'Recent', exact: true }),
+    ).toBeVisible();
     expect(pageCalls()).toBe(1);
     await expect(page.locator('.project-pagination-sentinel')).toHaveCount(0);
   });

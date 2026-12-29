@@ -2,72 +2,41 @@
 
 .sidebar-view-footer {
   flex: 0 0 auto;
-  padding: 0 0.25rem calc(0.15rem + var(--safe-bottom));
+  padding: 0.5rem var(--sidebar-edge) calc(0.6rem + var(--safe-bottom));
   border-top: 1px solid var(--border);
   background: var(--surface);
-}
-
-.sidebar-view-footer .sidebar-view-switch {
-  margin: 0;
 }
 
 .sidebar-view-switch {
   position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: 0.15rem 0.5rem 0.35rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
 }
 
 .sidebar-view-switch::after {
   position: absolute;
-  top: -1px;
-  left: calc(25% - 0.875rem);
-  width: 1.75rem;
-  height: 2px;
-  border-radius: 0 0 var(--radius-xs) var(--radius-xs);
-  background: var(--text);
-  pointer-events: none;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border-radius: var(--radius-sm);
+  background: var(--segment-thumb-bg);
+  box-shadow: var(--shadow-soft);
   content: '';
-  animation: sidebar-view-indicator-fade 5s ease-out forwards;
-  transition: left 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes sidebar-view-indicator-fade {
-  0%,
-  80% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-  }
-}
-
-.sidebar-view-switch[data-indicator-cycle='alternate']::after {
-  animation-name: sidebar-view-indicator-refade;
-}
-
-@keyframes sidebar-view-indicator-refade {
-  0%,
-  80% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-  }
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sidebar-view-switch[data-view='projects']::after {
-  left: calc(75% - 0.875rem);
+  transform: translateX(100%);
 }
 
 .sidebar-view-switch button {
-  min-height: 44px;
+  z-index: var(--z-local-raised);
+  min-height: 34px;
   padding: 0 0.6rem;
-  border: 0;
+  border: 3px solid transparent;
   border-radius: var(--radius-md);
-  background: transparent;
+  background: transparent padding-box;
   color: var(--text-muted);
   font: inherit;
   font-size: 0.82rem;
@@ -78,8 +47,8 @@
     background 0.12s ease;
 }
 
-.sidebar-view-switch button:hover:not(:disabled) {
-  background: var(--surface-2);
+.sidebar-view-switch button:hover:not(:disabled, .active) {
+  background-color: color-mix(in oklab, var(--text) 3.5%, transparent);
   color: var(--text);
 }
 
@@ -98,25 +67,22 @@
 
 .sidebar-view-switch button:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: -3px;
+  outline-offset: -2px;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .sidebar-view-switch button {
+    min-height: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar-view-switch::after {
-    animation-duration: 0s;
-    animation-delay: 5s;
     transition: none;
   }
 }
 
-.session-project-context {
-  color: var(--text-muted);
-}
-
 .session-groups {
-  --sidebar-row-gutter: 0.25rem;
-  --sidebar-row-padding-inline: 0.8rem;
-
   overflow: visible;
   min-height: 0;
   padding: 0.25rem 0;
@@ -128,7 +94,7 @@
 
 .session-group h3 {
   margin: 0;
-  padding: 0.5rem 0.75rem 0.35rem;
+  padding: 0.5rem var(--sidebar-edge) 0.35rem;
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--text-muted);
@@ -140,7 +106,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-right: 0.35rem;
+  padding-right: var(--sidebar-edge);
 }
 
 .search-sort {
@@ -180,16 +146,6 @@
   flex-shrink: 0;
 }
 
-.session-date-group h4 {
-  margin: 0;
-  padding: 0.42rem 0.75rem 0.25rem;
-  color: var(--text-muted);
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .session-group h3.collapsible-session-group-heading {
   position: relative;
   padding: 0;
@@ -198,7 +154,7 @@
 .collapsible-session-group-status {
   position: absolute;
   top: 50%;
-  right: 0.75rem;
+  right: var(--sidebar-edge);
   display: inline-flex;
   align-items: center;
   pointer-events: none;
@@ -211,7 +167,7 @@
   justify-content: flex-start;
   gap: 0.35rem;
   width: 100%;
-  padding: 0.5rem 0.75rem 0.35rem;
+  padding: 0.5rem var(--sidebar-edge) 0.35rem;
   border: 0;
   background: transparent;
   color: inherit;
@@ -264,12 +220,13 @@
   background: transparent;
   color: inherit;
   text-align: left;
-  padding: 0.65rem var(--sidebar-row-padding-inline);
+  min-height: 2.15rem;
+  padding: 0 var(--sidebar-row-padding-inline);
   cursor: pointer;
   border-radius: var(--radius-md);
   display: flex;
-  flex-direction: column;
-  gap: 0.18rem;
+  align-items: center;
+  gap: 0.4rem;
   transition: background 0.15s ease;
 }
 
@@ -279,7 +236,7 @@
   align-items: stretch;
   margin: 0 var(--sidebar-row-gutter);
   overflow: visible;
-  max-height: 8rem;
+  max-height: 3rem;
   transform-origin: top center;
   transition:
     max-height 0.22s cubic-bezier(0.22, 1, 0.36, 1),
@@ -304,7 +261,11 @@
 .session-row .session-btn {
   width: 100%;
   margin: 0;
-  padding-right: 2.85rem;
+}
+
+.project-group .session-btn,
+.session-ungrouped .session-btn {
+  padding-left: calc(var(--sidebar-row-padding-inline) + var(--sidebar-nest-indent));
 }
 
 .session-btn:hover {
@@ -316,21 +277,11 @@
 }
 
 .session-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   font-size: 0.9rem;
   line-height: 1.3;
-  white-space: normal;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow-wrap: anywhere;
-}
-
-.session-meta {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: 0.77rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -341,81 +292,118 @@
   }
 }
 
-.session-row.is-active .session-title::before,
-.session-row.is-input-required .session-title::before,
-.session-row.is-unseen .session-title::before {
-  content: '';
-  display: inline-block;
+/* A new reply is a blue dot and a chat waiting on you an amber one; a running
+   chat spins in a neutral, so colour only marks something to read. */
+.session-status {
+  flex: none;
   width: 7px;
   height: 7px;
+  margin-right: 3.5px;
   border-radius: var(--radius-full);
   background: var(--accent-blue);
-  margin-right: 0.4em;
-  flex-shrink: 0;
-  vertical-align: middle;
 }
 
-/* A new reply is blue; a running chat pulses in a neutral, so colour only marks
-   something to read; a chat waiting on you is amber. */
-.session-row.is-active .session-title::before {
-  background: color-mix(in oklab, var(--text) 35%, var(--bg));
-  animation: pulse-dot 1.8s ease-in-out infinite;
-}
-
-.session-row.is-input-required .session-title::before {
+.is-input-required .session-status {
   background: var(--accent-amber);
 }
 
-@keyframes pulse-dot {
-  0%,
-  100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.35;
-  }
+.is-active .session-status {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--text-muted);
+  background: none;
+  animation: title-spin 0.8s linear infinite;
 }
 
 .session-row-menu {
   position: absolute;
-  top: 0.4rem;
-  right: 0.45rem;
+  inset-block: 0;
+  right: var(--sidebar-row-inset);
+  display: flex;
+  align-items: center;
 }
 
+.session-row-action,
 .session-menu-trigger {
+  display: grid;
+  place-items: center;
   width: 28px;
   height: 28px;
+  padding: 0;
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  opacity: 0;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease,
-    opacity 0.15s ease;
 }
 
-.session-row:hover .session-menu-trigger,
-.session-row.menu-open .session-menu-trigger,
-.session-row:focus-within .session-menu-trigger {
-  opacity: 1;
+.session-row-action svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.session-row-action.is-pinned svg {
+  fill: currentcolor;
+}
+
+.session-row-action:hover {
+  background: var(--surface-3);
+  color: var(--text);
 }
 
 @media (hover: none), (pointer: coarse) {
-  .session-menu-trigger,
+  .session-row-action:not(.session-draft-discard) {
+    display: none;
+  }
+
   .session-group-chevron {
     opacity: 1;
   }
 }
 
-.session-menu-trigger:hover,
-.session-row.menu-open .session-menu-trigger {
-  background: var(--surface-3);
-  color: var(--text);
-  border-color: var(--border);
+@media (hover: hover) and (pointer: fine) {
+  .session-menu-trigger {
+    display: none;
+  }
+
+  .session-row-action {
+    opacity: 0;
+  }
+
+  .session-row:is(:hover, .menu-open, :has(:focus-visible)) {
+    & .session-row-action {
+      opacity: 1;
+    }
+
+    & .session-btn {
+      padding-right: calc(var(--sidebar-row-inset) + 60px);
+    }
+
+    &.session-row-draft .session-btn {
+      padding-right: calc(var(--sidebar-row-inset) + 32px);
+    }
+
+    & .session-status,
+    & .author-facepile {
+      display: none;
+    }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .session-row:hover .session-title {
+    text-indent: var(--title-shift, 0);
+    text-overflow: clip;
+    transition: text-indent var(--title-time, 0s) linear 0.4s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-active .session-status {
+    animation: none;
+  }
 }
 
 /* Pinned conversations reorder by dragging the whole row: the mouse lifts it
@@ -466,6 +454,7 @@
 }
 
 .session-row.menu-open .session-menu {
+  right: var(--sidebar-row-inset);
   display: flex;
 }
 
@@ -526,7 +515,7 @@
 .sidebar[data-show-chat-shortcuts] .session-btn[data-chat-shortcut-number]::after {
   content: '⌘' attr(data-chat-shortcut-number);
   position: absolute;
-  inset-inline-end: 0.65rem;
+  inset-inline-end: var(--sidebar-row-inset);
   top: 50%;
   transform: translateY(-50%);
   padding: 0.12rem 0.25rem;
@@ -540,16 +529,20 @@
   pointer-events: none;
 }
 
-.sidebar[data-show-chat-shortcuts]
-  .session-row:has([data-chat-shortcut-number])
-  .session-menu-trigger {
-  visibility: hidden;
+.sidebar[data-show-chat-shortcuts] .session-row:has([data-chat-shortcut-number]) {
+  & .session-btn {
+    padding-right: 2.85rem;
+  }
+
+  & .session-row-menu,
+  & .session-status {
+    visibility: hidden;
+  }
 }
 
 /* Unsent new-chat drafts read as work in progress: a tinted surface, an edit
    glyph and an italic preview, distinct from saved conversations. */
 .session-row-draft .session-btn {
-  padding-right: calc(var(--sidebar-row-padding-inline) + 28px);
   border-color: color-mix(in srgb, var(--link) 22%, transparent);
   background: color-mix(in srgb, var(--link) 7%, transparent);
 }
@@ -582,10 +575,4 @@
 
 .session-draft-icon {
   color: var(--link);
-}
-
-.session-draft-discard {
-  display: grid;
-  place-items: center;
-  padding: 0;
 }

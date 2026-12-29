@@ -282,10 +282,11 @@ test('keeps paginated no-project scroll stable when archiving conversation #40',
   });
   await nextFrames(page);
 
+  const callsBeforeArchive = controls.sidebarCalls();
   await setPhase(page, 'transition');
   await startFrameRecorder(page, targetTitle, anchorTitle);
-  await page.getByRole('button', { name: `Actions for ${targetTitle}` }).click();
-  await page.getByRole('menuitem', { name: 'Archive' }).click();
+  await page.getByRole('button', { name: targetTitle, exact: true }).hover();
+  await page.getByRole('button', { name: `Archive ${targetTitle}`, exact: true }).click();
 
   await controls.patchStarted.promise;
   await setPhase(page, 'patch-held');
@@ -303,7 +304,7 @@ test('keeps paginated no-project scroll stable when archiving conversation #40',
   expect(collapsed.targetHeight).toBeLessThanOrEqual(0.5);
   expectStableAfterCollapse(collapsed, settled);
   expect(settled.rowCount).toBe(47);
-  expect(controls.sidebarCalls()).toBe(1);
+  expect(controls.sidebarCalls()).toBe(callsBeforeArchive);
   expect(frames.some((frame) => frame.phase === 'patch-held')).toBe(true);
   expect(frames.some((frame) => frame.phase === 'settled')).toBe(true);
 });
@@ -327,13 +328,13 @@ test('keeps an archived row available to restore while archived sessions are sho
   const title = 'No project conversation #1';
   const row = page.getByRole('button', { name: title, exact: true }).locator('xpath=..');
   await expect(row).toBeVisible();
-  await page.getByRole('button', { name: `Actions for ${title}`, exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Archive' }).click();
+  await page.getByRole('button', { name: title, exact: true }).hover();
+  await page.getByRole('button', { name: `Archive ${title}`, exact: true }).click();
   await expect(row).toHaveClass(/archived/);
   await expect(row).not.toHaveClass(/is-archiving/);
   const callsBeforeRestore = controls.sidebarCalls();
-  await page.getByRole('button', { name: `Actions for ${title}`, exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Restore' }).click();
+  await page.getByRole('button', { name: title, exact: true }).hover();
+  await page.getByRole('button', { name: `Restore ${title}`, exact: true }).click();
   await expect(row).not.toHaveClass(/archived/);
   expect(controls.sidebarCalls()).toBe(callsBeforeRestore);
 });

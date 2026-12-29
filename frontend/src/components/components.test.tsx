@@ -7576,7 +7576,7 @@ describe('Preact-owned chat surfaces', () => {
     expect(screen.getByRole('dialog', { name: 'Assign project' })).toBeInTheDocument();
   });
 
-  it('shows only the leading activity dot while a sidebar conversation is streaming', () => {
+  it('shows the row spinner while a sidebar conversation is streaming', () => {
     const store = createStore();
     store.runs.value = {
       s1: initialProjection({
@@ -7598,7 +7598,7 @@ describe('Preact-owned chat surfaces', () => {
     );
 
     expect(container.querySelector('.session-row')).toHaveClass('is-active');
-    expect(container.querySelector('.session-progress')).not.toBeInTheDocument();
+    expect(container.querySelector('.session-status')).toBeInTheDocument();
   });
 
   it('adds a newly created project conversation to the sidebar immediately', () => {
@@ -7634,51 +7634,71 @@ describe('Preact-owned chat surfaces', () => {
     expect(screen.getByRole('button', { name: 'Brand new conversation' })).toBeVisible();
   });
 
-  it('always shows sidebar message counts and relative activity instead of title previews', () => {
-    vi.useFakeTimers();
-    try {
-      const now = new Date('2026-08-26T12:00:00Z').getTime();
-      vi.setSystemTime(now);
-      const store = createStore();
-      const base = store.sessions.value[0];
-      store.sessions.value = [
-        {
-          ...base,
-          title: 'DSA Compliance HTML Mock',
-          longTitle: 'DSA Compliance HTML Mock with details that repeat the title',
-          messageCount: 10,
-          lastMessageAt: now - 5 * 60 * 60 * 1000,
-        },
-        {
-          ...base,
-          id: 's2',
-          title: 'Earlier this year',
-          messageCount: 2,
-          lastMessageAt: new Date(2026, 4, 22, 12).getTime(),
-        },
-        {
-          ...base,
-          id: 's3',
-          title: 'Last year',
-          messageCount: 1,
-          lastMessageAt: new Date(2025, 4, 22, 12).getTime(),
-        },
-      ];
-      render(
-        <StoreContext.Provider value={store}>
-          <Sidebar />
-        </StoreContext.Provider>,
-      );
+  it('shows only the title on a sidebar row and keeps the details in its tooltip', () => {
+    const store = createStore();
+    store.sessions.value = [
+      {
+        ...store.sessions.value[0],
+        title: 'DSA mock',
+        longTitle: 'DSA Compliance HTML Mock',
+        projectName: 'Alpha',
+        messageCount: 10,
+      },
+    ];
+    render(
+      <StoreContext.Provider value={store}>
+        <Sidebar />
+      </StoreContext.Provider>,
+    );
 
-      expect(screen.getByText('10 messages · 5h ago')).toBeVisible();
-      expect(screen.getByText('2 messages · 22 May')).toBeVisible();
-      expect(screen.getByText('1 message · May 2025')).toBeVisible();
-      expect(
-        screen.queryByText('DSA Compliance HTML Mock with details that repeat the title'),
-      ).not.toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
+    const row = screen.getByRole('button', { name: 'DSA mock' });
+    expect(row).toHaveTextContent(/^DSA mock$/);
+    expect(row.title.split('\n').slice(0, 2)).toEqual(['DSA Compliance HTML Mock', 'Alpha']);
+  });
+
+  it('pins and archives from the row and leaves both out of its right-click menu', async () => {
+    const store = createStore();
+    store.projectsEnabled.value = true;
+    store.showArchived.value = true;
+    store.pinSession = vi.fn(async () => undefined);
+    store.archiveSession = vi.fn(async () => undefined);
+    render(
+      <StoreContext.Provider value={store}>
+        <Sidebar />
+      </StoreContext.Provider>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pin Test' }));
+    expect(store.pinSession).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Archive Test' }));
+    expect(store.archiveSession).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }));
+
+    const items = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
+    const row = screen.getByRole('button', { name: 'Test' });
+    fireEvent.contextMenu(row);
+    expect(items()).toEqual(['Rename', 'Inspect', 'Assign project…']);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
+    expect(items()).toEqual(['Rename', 'Inspect', 'Assign project…']);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+
+    // Touch screens have no hover, so their menu button lists everything.
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Test' }));
+    expect(items()).toEqual(['Rename', 'Inspect', 'Assign project…', 'Pin', 'Archive']);
+  });
+
+  it('renames a conversation on double click', () => {
+    const store = createStore();
+    render(
+      <StoreContext.Provider value={store}>
+        <Sidebar />
+      </StoreContext.Provider>,
+    );
+    fireEvent.dblClick(screen.getByRole('button', { name: 'Test' }));
+    expect(store.modal.value).toBe('rename');
+    expect(store.renameTarget.value?.id).toBe('s1');
   });
 
   it('switches between deduplicated Recent and Projects views and remembers the choice', async () => {
@@ -7730,10 +7750,6 @@ describe('Preact-owned chat surfaces', () => {
       'data-view',
       'recent',
     );
-    expect(screen.getByRole('tablist', { name: 'Conversation view' })).toHaveAttribute(
-      'data-indicator-cycle',
-      'initial',
-    );
     expect(
       container
         .querySelector('.sidebar-content')!
@@ -7744,8 +7760,7 @@ describe('Preact-owned chat surfaces', () => {
     expect(screen.getAllByRole('button', { name: 'Project work' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Loose chat' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Older active work' })).toHaveLength(1);
-    expect(container.querySelector('.sidebar-recent-groups')).toHaveTextContent('Alpha');
-    expect(container.querySelector('.sidebar-recent-groups')).toHaveTextContent('Chat');
+    expect(screen.getByRole('heading', { name: 'Recent' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('tab', { name: 'Projects' }));
     expect(screen.getByRole('tablist', { name: 'Conversation view' })).toHaveAttribute(
@@ -7756,16 +7771,6 @@ describe('Preact-owned chat surfaces', () => {
     expect(screen.getByRole('heading', { name: 'Chat' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Pinned work' })).toHaveLength(1);
     expect(store.storage.getItem(store.keys.sidebarView)).toBe('projects');
-    expect(screen.getByRole('tablist', { name: 'Conversation view' })).toHaveAttribute(
-      'data-indicator-cycle',
-      'alternate',
-    );
-
-    await userEvent.click(screen.getByRole('tab', { name: 'Projects' }));
-    expect(screen.getByRole('tablist', { name: 'Conversation view' })).toHaveAttribute(
-      'data-indicator-cycle',
-      'initial',
-    );
   });
 
   it('does not add view controls when projects are disabled', () => {
@@ -7782,68 +7787,6 @@ describe('Preact-owned chat surfaces', () => {
     expect(screen.queryByRole('tablist', { name: 'Conversation view' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Pinned' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: store.sessions.value[0].title })).toBeInTheDocument();
-  });
-
-  it('keeps non-empty date sections inside project mode groups', () => {
-    vi.useFakeTimers();
-    try {
-      const now = new Date(2026, 7, 26, 12).getTime();
-      vi.setSystemTime(now);
-      const store = createStore();
-      store.setSidebarView('projects');
-      const base = { ...store.sessions.value[0], projectId: 'p1', projectName: 'Alpha' };
-      const projectSessions = [
-        { ...base, lastMessageAt: now - 60 * 60 * 1000 },
-        {
-          ...base,
-          id: 's2',
-          title: 'Yesterday chat',
-          lastMessageAt: new Date(2026, 7, 25, 12).getTime(),
-        },
-        {
-          ...base,
-          id: 's3',
-          title: 'Week chat',
-          lastMessageAt: new Date(2026, 7, 23, 12).getTime(),
-        },
-        {
-          ...base,
-          id: 's4',
-          title: 'Older chat',
-          lastMessageAt: new Date(2026, 4, 22, 12).getTime(),
-        },
-      ];
-      const ungrouped = {
-        ...base,
-        id: 's5',
-        title: 'Ungrouped yesterday',
-        projectId: undefined,
-        projectName: undefined,
-        lastMessageAt: new Date(2026, 7, 25, 10).getTime(),
-      };
-      store.sessions.value = [...projectSessions, ungrouped];
-      store.projectsEnabled.value = true;
-      store.projects.value = [{ id: 'p1', name: 'Alpha', sessions: projectSessions }];
-
-      const { container } = render(
-        <StoreContext.Provider value={store}>
-          <Sidebar />
-        </StoreContext.Provider>,
-      );
-
-      expect(
-        [...container.querySelectorAll('[data-project-id="p1"] h4')].map((heading) =>
-          heading.textContent?.trim(),
-        ),
-      ).toEqual(['Today', 'Yesterday', 'This week', 'Older']);
-      expect(
-        [...container.querySelectorAll('.session-ungrouped h4')].map((heading) =>
-          heading.textContent?.trim(),
-        ),
-      ).toEqual(['Yesterday']);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it('auto-loads older sidebar conversations through the pagination sentinels', async () => {
@@ -10248,7 +10191,7 @@ describe('Preact-owned chat surfaces', () => {
         icon.classList.contains('glyph-icon'),
       ),
     ).toBe(true);
-    expect(container.querySelector('.session-meta')).toHaveTextContent('Fork of #8');
+    expect(container.querySelector('.session-btn[title*="Fork of #8"]')).toBeInTheDocument();
     await act(async () => {
       store.sessions.value = [{ ...child, messages: [copied, note, child.messages[1]] }];
     });

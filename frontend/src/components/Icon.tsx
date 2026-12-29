@@ -7,6 +7,7 @@ import { iconOverrides } from './icon-overrides';
 export type IconName =
   | 'add'
   | 'alert-circle'
+  | 'archive'
   | 'arrow-down'
   | 'arrow-down-left'
   | 'arrow-left'
@@ -60,6 +61,7 @@ export type IconName =
   | 'minus'
   | 'more'
   | 'panel'
+  | 'pin'
   | 'play'
   | 'plug'
   | 'restore'
@@ -76,6 +78,7 @@ export type IconName =
   | 'text-search'
   | 'trash'
   | 'type'
+  | 'unarchive'
   | 'widgets'
   | 'wrench';
 

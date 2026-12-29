@@ -94,7 +94,7 @@
 .author-filter {
   display: flex;
   gap: 3px;
-  padding: 0 0.5rem 0.6rem;
+  padding: 0 var(--sidebar-edge) 0.6rem;
 }
 
 .author-filter label {
