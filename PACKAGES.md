@@ -41,7 +41,7 @@ One line per root-module package, generated from package doc comments by `make d
 - `internal/app/proxy/debugheaders` — produces bounded, redacted proxy HTTP header previews.
 - `internal/app/proxy/debugtext` — formats text and JSON for bounded proxy capture previews.
 - `internal/app/proxy/debugws` — renders bounded previews of proxy WebSocket captures.
-- `internal/app/proxy/deviceflow` — adapts provider OAuth device grants to session-owned proxy setup attempts.
+- `internal/app/proxy/deviceflow` — adapts provider OAuth device grants to sign-in attempts started from a browser.
 - `internal/app/proxy/exchange` — derives short-lived relay credentials using OAuth 2.0 JWT bearer or refresh-token grants.
 - `internal/app/proxy/forwardhttp` — implements HTTP request and response boundaries for the credential proxy.
 - `internal/app/proxy/grantscope` — fingerprints the upstream scope of proxy client approvals.
@@ -103,6 +103,7 @@ One line per root-module package, generated from package doc comments by `make d
 - `internal/app/serve/modelswap` — holds the provider-independent rules for how a mid-conversation model switch attempt ends.
 - `internal/app/serve/notification` — owns notification HTTP attribution, presence, and cancellation.
 - `internal/app/serve/protocol` — encodes and parses the OSC 7770 markers that frame serve shell commands and output.
+- `internal/app/serve/providersettings` — lists the web UI's model providers and saves their API keys and sign-ins.
 - `internal/app/serve/servepath` — resolves filesystem paths for served media without HTTP state.
 - `internal/app/serve/server` — owns serve HTTP/platform behavior extracted from the command layer.
 - `internal/app/serve/sessionactivity` — builds bounded conversation-scoped agent and job-run read models.

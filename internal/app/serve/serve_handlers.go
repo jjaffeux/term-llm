@@ -1863,7 +1863,7 @@ func (s *serveServer) handleSessionInterrupt(w http.ResponseWriter, r *http.Requ
 	var fastProvider core.Provider
 	if delivery == interruptDeliveryAuto {
 		var fastErr error
-		fastProvider, fastErr = interruptFastProvider(s.cfgRef, rt)
+		fastProvider, fastErr = interruptFastProvider(s.currentConfig(), rt)
 		if fastErr != nil {
 			log.Printf("[serve] fast provider unavailable for interrupt: %v", fastErr)
 		}
@@ -2038,18 +2038,19 @@ func (s *serveServer) handleSessionSteeringCancel(w http.ResponseWriter, r *http
 }
 
 func (s *serveServer) newTitleProvider() (core.Provider, error) {
+	cfg := s.currentConfig()
 	if s.titleProviderFactory != nil {
-		return s.titleProviderFactory(s.cfgRef)
+		return s.titleProviderFactory(cfg)
 	}
-	if s.cfgRef == nil {
+	if cfg == nil {
 		return nil, fmt.Errorf("config is unavailable")
 	}
-	provider, err := llm.NewFastProvider(s.cfgRef, s.cfgRef.DefaultProvider)
+	provider, err := llm.NewFastProvider(cfg, cfg.DefaultProvider)
 	if err != nil {
 		return nil, err
 	}
 	if provider == nil {
-		return nil, fmt.Errorf("no fast provider configured for %q", s.cfgRef.DefaultProvider)
+		return nil, fmt.Errorf("no fast provider configured for %q", cfg.DefaultProvider)
 	}
 	return provider, nil
 }
@@ -2101,7 +2102,9 @@ func (s *serveServer) handleSessionTitleRefine(w http.ResponseWriter, r *http.Re
 	if !policy.Restricted() {
 		provider, err = s.newTitleProvider()
 	} else {
-		provider, err = appruntime.AuxProviderForPolicy(s.cfgRef, policy, appruntime.ModelSelection{Provider: appruntime.ResolveSessionProviderKey(s.cfgRef, sess), Model: sess.Model}, appruntime.ResolveSessionProviderKey(s.cfgRef, sess), s.cfgRef.DefaultProvider)
+		cfg := s.currentConfig()
+		main := appruntime.ModelSelection{Provider: appruntime.ResolveSessionProviderKey(cfg, sess), Model: sess.Model}
+		provider, err = appruntime.AuxProviderForPolicy(cfg, policy, main, main.Provider, cfg.DefaultProvider)
 	}
 	if err != nil || provider == nil {
 		if err == nil {
@@ -2410,16 +2413,9 @@ func (s *serveServer) cors(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// offeredProviders lists the providers this server offers to clients: the
-// configured ones, by the same rules as `term-llm providers` and chat /model.
 func (s *serveServer) offeredProviders() []providers.Info {
-	var offered []providers.Info
-	for _, p := range providers.BuildListWith(s.cfgRef, func(name string) bool { return s.providerCreds.HasForConfig(s.cfgRef, name) }) {
-		if p.Configured {
-			offered = append(offered, p)
-		}
-	}
-	return offered
+	cfg := s.currentConfig()
+	return providers.ReadyForChat(cfg, func(name string) bool { return s.providerCreds.HasForConfig(cfg, name) })
 }
 
 func (s *serveServer) handleProviders(w http.ResponseWriter, r *http.Request) {
@@ -2429,7 +2425,7 @@ func (s *serveServer) handleProviders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	providers := s.offeredProviders()
+	cfg, providers := s.currentConfig(), s.offeredProviders()
 	items := make([]map[string]any, 0, len(providers))
 	for _, p := range providers {
 		models := p.Models
@@ -2438,11 +2434,11 @@ func (s *serveServer) handleProviders(w http.ResponseWriter, r *http.Request) {
 		}
 		defaultModel := ""
 		serviceTier := ""
-		if pc, ok := s.cfgRef.Providers[p.Name]; ok {
+		if pc, ok := cfg.Providers[p.Name]; ok {
 			defaultModel = strings.TrimSpace(pc.Model)
 			serviceTier = llm.NormalizeServiceTier(pc.ServiceTier)
 		}
-		if llm.CheckProviderModelAllowed(s.cfgRef, p.Name, defaultModel) != nil {
+		if llm.CheckProviderModelAllowed(cfg, p.Name, defaultModel) != nil {
 			defaultModel = ""
 		}
 		items = append(items, map[string]any{
@@ -2451,7 +2447,7 @@ func (s *serveServer) handleProviders(w http.ResponseWriter, r *http.Request) {
 			"models":        models,
 			"configured":    p.Configured,
 			"is_builtin":    p.IsBuiltin,
-			"is_default":    p.Name == s.cfgRef.DefaultProvider,
+			"is_default":    p.Name == cfg.DefaultProvider,
 			"default_model": defaultModel,
 			"service_tier":  serviceTier,
 		})
@@ -2476,7 +2472,7 @@ func (s *serveServer) handleModels(w http.ResponseWriter, r *http.Request) {
 		writeOpenAIError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return
 	}
-	items := modelcatalog.Rows(s.cfgRef, effectiveName, models)
+	items := modelcatalog.Rows(s.currentConfig(), effectiveName, models)
 
 	writeJSONConditional(w, r, http.StatusOK, map[string]any{
 		"object": "list",

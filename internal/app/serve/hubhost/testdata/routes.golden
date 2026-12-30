@@ -60,6 +60,7 @@ web * /admin/agents/files serve-auth wrappers=auth(cors(h))
 web * /admin/agents/preferences serve-auth wrappers=auth(cors(h))
 web * /admin/ai/generate serve-auth wrappers=auth(cors(h))
 web * /admin/memory serve-auth wrappers=auth(cors(h))
+web * /admin/providers serve-auth wrappers=auth(cors(h))
 web * /admin/skills/files serve-auth wrappers=auth(cors(h))
 web * /api/sessions/ serve-auth wrappers=auth(cors(h))
 web * /auth/security public wrappers=h

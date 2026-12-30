@@ -184,6 +184,12 @@ func (c *ProviderCredentialCache) HasForConfig(cfg *config.Config, name string) 
 	return c.hasLocked(cfg, name)
 }
 
+func (c *ProviderCredentialCache) Forget(name string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.values, name)
+}
+
 // LocalCredentialsCheck binds picker credential checks to their current config,
 // while preserving an optional injected probe for offline callers and tests.
 func LocalCredentialsCheck(cfg *config.Config, override func(string) bool) func(string) bool {

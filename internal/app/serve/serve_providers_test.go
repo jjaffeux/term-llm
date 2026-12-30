@@ -62,11 +62,11 @@ func TestHandleProviders_ListsOnlyConfiguredProviders(t *testing.T) {
 	srv.providerCreds.Detect = func(name string) bool { return name == "claude-bin" || name == "copilot" }
 
 	got := providerNames(t, srv)
-	want := []string{"claude-bin", "corp-llm", "local-gpu", "openai", "xai", "zen"}
+	want := []string{"claude-bin", "corp-llm", "local-gpu", "xai", "zen"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("providers = %v, want %v", got, want)
 	}
-	if !srv.offersProvider("xai") || srv.offersProvider("anthropic") || srv.offersProvider("vllm") || srv.offersProvider("copilot") {
+	if !srv.offersProvider("xai") || srv.offersProvider("openai") || srv.offersProvider("anthropic") || srv.offersProvider("vllm") || srv.offersProvider("copilot") {
 		t.Fatal("offersProvider disagrees with /v1/providers")
 	}
 }

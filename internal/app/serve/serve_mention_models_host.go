@@ -18,9 +18,10 @@ func (s *serveServer) ResolveMentionCatalog(provider string, live bool, now time
 	if live {
 		resolveGemini = modelcatalog.ResolveGemini
 	}
-	if catalog, ok := resolveGemini(s.cfgRef, provider); ok {
+	cfg := s.currentConfig()
+	if catalog, ok := resolveGemini(cfg, provider); ok {
 		if catalog.Key == "" {
-			return mentionsearch.ModelCatalog{Options: llm.MentionModelOptions(s.cfgRef, provider, catalog.Local)}
+			return mentionsearch.ModelCatalog{Options: llm.MentionModelOptions(cfg, provider, catalog.Local)}
 		}
 		// Picker rows are scope-wide, but mention options apply the named provider's aliases and policy.
 		rowsKey, snapshotKey = catalog.RowsKey(), provider+"\x00"+catalog.Key
@@ -29,13 +30,13 @@ func (s *serveServer) ResolveMentionCatalog(provider string, live bool, now time
 			ctx, cancel := s.contextWithShutdown(ctx)
 			defer cancel()
 			if models := s.listGeminiModels(ctx, provider, catalog); ctx.Err() == nil && len(models) != 0 {
-				return llm.MentionModelOptions(s.cfgRef, provider, models)
+				return llm.MentionModelOptions(cfg, provider, models)
 			}
 			return nil
 		}
 	}
 	if rows := s.cachedMentionModels(rowsKey, now); len(rows) != 0 {
-		return mentionsearch.ModelCatalog{Options: llm.MentionModelOptions(s.cfgRef, provider, rows)}
+		return mentionsearch.ModelCatalog{Options: llm.MentionModelOptions(cfg, provider, rows)}
 	}
 	return mentionsearch.ModelCatalog{SnapshotKey: snapshotKey, Refresh: refresh}
 }
@@ -54,5 +55,5 @@ func (s *serveServer) refreshMentionModels(ctx context.Context, provider string)
 	if err != nil || ctx.Err() != nil || len(models) == 0 {
 		return nil
 	}
-	return llm.MentionModelOptions(s.cfgRef, effective, models)
+	return llm.MentionModelOptions(s.currentConfig(), effective, models)
 }

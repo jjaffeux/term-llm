@@ -13,14 +13,15 @@ import (
 )
 
 func (s *serveServer) listModels(ctx context.Context, queryProvider string, fallback bool) ([]core.ModelInfo, string, error) {
+	cfg := s.currentConfig()
 	if queryProvider == "" {
-		queryProvider = s.cfgRef.DefaultProvider
+		queryProvider = cfg.DefaultProvider
 	}
-	if catalog, ok := modelcatalog.ResolveGemini(s.cfgRef, queryProvider); ok {
-		if err := llm.ProviderUnavailableError(s.cfgRef, queryProvider); err != nil {
+	if catalog, ok := modelcatalog.ResolveGemini(cfg, queryProvider); ok {
+		if err := llm.ProviderUnavailableError(cfg, queryProvider); err != nil {
 			return nil, "", err
 		}
-		if s.cfgRef.ProviderProxyUnavailable(queryProvider) {
+		if cfg.ProviderProxyUnavailable(queryProvider) {
 			return nil, "", errors.New("Gemini proxy route unavailable")
 		}
 		if s.isShuttingDown() {
@@ -28,7 +29,7 @@ func (s *serveServer) listModels(ctx context.Context, queryProvider string, fall
 		}
 		models := s.listGeminiModels(ctx, queryProvider, catalog)
 		if fallback && len(models) == 0 {
-			models = llm.LocalDiscoveryModels(s.cfgRef, queryProvider)
+			models = llm.LocalDiscoveryModels(cfg, queryProvider)
 		}
 		return models, queryProvider, nil
 	}
@@ -37,7 +38,7 @@ func (s *serveServer) listModels(ctx context.Context, queryProvider string, fall
 		if !fallback {
 			return nil, queryProvider, nil
 		}
-		return llm.LocalDiscoveryModels(s.cfgRef, queryProvider), queryProvider, nil
+		return llm.LocalDiscoveryModels(cfg, queryProvider), queryProvider, nil
 	}
 	if err != nil {
 		return nil, "", err
@@ -61,7 +62,7 @@ func (s *serveServer) listModels(ctx context.Context, queryProvider string, fall
 	})
 	s.logListingError(effectiveName, err)
 	if fallback && len(models) == 0 {
-		models = llm.LocalDiscoveryModels(s.cfgRef, effectiveName)
+		models = llm.LocalDiscoveryModels(cfg, effectiveName)
 	}
 	return models, effectiveName, nil
 }
@@ -108,7 +109,7 @@ func (s *serveServer) cachedModelsProvider(name string) (core.Provider, error) {
 
 func (s *serveServer) getModelsProvider(ctx context.Context, name string) (core.Provider, string, error) {
 	if name == "" {
-		name = s.cfgRef.DefaultProvider
+		name = s.currentConfig().DefaultProvider
 	}
 	p, err := s.modelsProviderFlight.Get(ctx, name, s.shutdownCh,
 		func() (core.Provider, error) { return s.cachedModelsProvider(name) },
@@ -124,15 +125,16 @@ func (s *serveServer) getModelsProvider(ctx context.Context, name string) (core.
 func (s *serveServer) buildModelsProvider(name string) (core.Provider, error) {
 	// Listing is discovery, not inference. A restricted provider can be
 	// constructed with a permitted model even if its default is blocked.
+	cfg := s.currentConfig()
 	var model string
-	if err := llm.CheckProviderModelAllowed(s.cfgRef, name, ""); err != nil {
-		if allowed := llm.ProviderAllowedModelIDs(s.cfgRef, name); len(allowed) != 0 {
+	if err := llm.CheckProviderModelAllowed(cfg, name, ""); err != nil {
+		if allowed := llm.ProviderAllowedModelIDs(cfg, name); len(allowed) != 0 {
 			model = allowed[0]
 		}
 	}
 	// Provider construction resolves credentials in-place, including env and
 	// header maps. Do not mutate the config being read by composer searches.
-	cfg := runtime.CloneConfig(s.cfgRef)
+	cfg = runtime.CloneConfig(cfg)
 	if pc, ok := cfg.Providers[name]; ok {
 		pc.Env, pc.Headers = maps.Clone(pc.Env), maps.Clone(pc.Headers)
 		cfg.Providers[name] = pc
@@ -158,6 +160,19 @@ func (s *serveServer) keepModelsProvider(name string, p core.Provider) (core.Pro
 	}
 	s.modelsProviders[name] = p
 	return p, true, nil
+}
+
+func (s *serveServer) providerCredentialsChanged(name string) {
+	s.providerCreds.Forget(name)
+	s.modelsMu.Lock()
+	provider := s.modelsProviders[name]
+	delete(s.modelsProviders, name)
+	s.modelsMu.Unlock()
+	modelcatalog.CleanupProvider(provider)
+	s.modelsCache.Forget(name)
+	if s.sessionMgr != nil && s.store != nil {
+		s.sessionMgr.evictIdle(func(rt *serveRuntime) bool { return rt.providerKey == name })
+	}
 }
 
 func (s *serveServer) closeModelCatalog(ctx context.Context) error {

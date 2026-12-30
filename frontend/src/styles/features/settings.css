@@ -167,6 +167,162 @@
   margin: 0.1rem 0 0;
 }
 
+.provider-settings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provider-setting {
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.provider-setting:last-child {
+  border-bottom: 0;
+}
+
+.provider-setting-row,
+.provider-setting-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.provider-setting-row {
+  min-height: 2.25rem;
+}
+
+.provider-setting-row > .settings-label {
+  margin-right: auto;
+}
+
+.provider-setting-status {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.provider-setting-form {
+  justify-content: flex-end;
+  margin-top: 0.5rem;
+}
+
+.provider-setting svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.provider-setting-row > .provider-sign-in-cancel {
+  border-color: transparent;
+  background: transparent;
+}
+
+.provider-sign-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  margin: 0.35rem 0 0.5rem;
+  padding: 1.4rem 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-accent);
+}
+
+.provider-sign-in > .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 14rem;
+  text-decoration: none;
+}
+
+.provider-sign-in-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.provider-sign-in-tiles {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 100%;
+  font: 600 1.35rem/1 var(--font-mono);
+  font-variant-ligatures: none;
+}
+
+.provider-sign-in-tile {
+  display: grid;
+  flex: 0 1 2.5rem;
+  place-items: center;
+  height: 3.1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  transition: border-color 0.15s ease;
+  animation: provider-sign-in-tile 0.28s ease-out backwards;
+}
+
+.provider-sign-in-code:hover .provider-sign-in-tile {
+  border-color: var(--text-muted);
+}
+
+.provider-sign-in-code.copied .provider-sign-in-tile {
+  border-color: color-mix(in oklab, var(--accent-green) 55%, transparent);
+}
+
+.provider-sign-in-code:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+  border-radius: var(--radius-md);
+}
+
+.provider-sign-in-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.84rem;
+}
+
+.provider-sign-in-code.copied .provider-sign-in-copy {
+  color: var(--accent-green);
+}
+
+@keyframes provider-sign-in-tile {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .provider-sign-in-tile {
+    animation: none;
+  }
+}
+
+.provider-setting-form input {
+  flex: 1 1 18rem;
+  width: auto;
+}
+
+.provider-setting > .settings-save-error {
+  margin-top: 0.4rem;
+}
+
 .modal .settings-save-error {
   margin: 0 auto 0 0;
   color: var(--danger);
