@@ -27,6 +27,7 @@ async function mockAPI(
     model?: string;
     catalogModel?: string;
     speeds?: boolean;
+    otherProviders?: string[];
     serviceTier?: string;
     attention?: boolean;
     shell?: boolean;
@@ -92,6 +93,7 @@ async function mockAPI(
             service_tier: options.serviceTier,
             models: options.speeds ? [catalogModel, 'gpt-6.2-astra'] : [catalogModel],
           },
+          ...(options.otherProviders || []).map((name) => ({ name, configured: true, models: [] })),
         ],
       });
     if (path.endsWith('/v1/models'))
@@ -1151,6 +1153,51 @@ test('breadcrumb crumbs mark hover and open state without a box and release focu
   await expect(chevron).toHaveCSS('transform', 'none');
 });
 
+test('effort moves freely during a drag and snaps on release', async ({ page, isMobile }) => {
+  await open(page);
+  const trigger = page.getByRole('button', { name: /^Runtime settings:/ });
+  await trigger.click();
+  const slider = page.getByRole('slider', { name: 'Reasoning effort' });
+  await expect(slider).toHaveValue('0');
+  const box = (await slider.boundingBox())!;
+  const start = box.x + box.height / 2;
+  const end = box.x + box.width * 0.57;
+  const y = box.y + box.height / 2;
+  const touch = isMobile ? await page.context().newCDPSession(page) : null;
+  if (touch) {
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: start, y }],
+    });
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: end, y }],
+    });
+  } else {
+    await page.mouse.move(start, y);
+    await page.mouse.down();
+    await page.mouse.move(end, y);
+  }
+  await expect(slider).toHaveAttribute('aria-valuetext', 'medium');
+  const thumbCenter = () =>
+    slider.evaluate((el) => {
+      const thumb = getComputedStyle(el.parentElement!, '::after');
+      return el.getBoundingClientRect().left + parseFloat(thumb.left) + parseFloat(thumb.width) / 2;
+    });
+  expect(Math.abs((await thumbCenter()) - end)).toBeLessThan(2);
+  await expect(trigger).not.toHaveAccessibleName(/medium effort/);
+
+  if (touch) await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  else await page.mouse.up();
+  await expect(slider).toHaveValue('2');
+  await expect(trigger).toHaveAccessibleName(/medium effort/);
+  const stop = start + (box.width - box.height) * (2 / 3);
+  await expect.poll(async () => Math.abs((await thumbCenter()) - stop)).toBeLessThan(1);
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveValue('3');
+  await expect(trigger).toHaveAccessibleName(/high effort/);
+});
+
 test('Standard overrides the configured Fast default for the next reply', async ({ page }) => {
   await open(page, '', { model: 'gpt-6.2-sol', speeds: true, serviceTier: 'fast' });
   const trigger = page.getByRole('button', { name: /^Runtime settings: gpt-6.2-sol/ });
@@ -1228,6 +1275,22 @@ test('runtime submenus stay on screen beside their row', async ({ page }, testIn
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+});
+
+test('a long provider submenu lines up with the bottom of the runtime menu', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'phones show submenus in place of the menu');
+  const otherProviders = Array.from({ length: 20 }, (_, index) => `provider-${index}`);
+  await open(page, '', { model: 'gpt-6.2-sol', speeds: true, otherProviders });
+  const trigger = page.getByRole('button', { name: /^Runtime settings: gpt-6.2-sol/ });
+  await expect(trigger).toHaveText('gpt-6.2-sol');
+  await trigger.click();
+  const picker = page.getByRole('dialog', { name: 'Runtime settings' });
+  await picker.locator('[data-submenu="providers"]').click();
+  const menu = (await picker.locator('.runtime-menu').boundingBox())!;
+  const submenu = (await picker.getByRole('group', { name: 'Providers' }).boundingBox())!;
+  expect(Math.abs(submenu.y + submenu.height - (menu.y + menu.height))).toBeLessThanOrEqual(1);
 });
 
 test('runtime speed colors default to neutral and accept theme extension variables', async ({

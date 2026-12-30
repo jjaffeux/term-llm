@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { useStore } from '../app/context';
-import { describeContext, formatTokens, readContext } from '../domain/context-meter';
+import { describeContext, readContext } from '../domain/context-meter';
 import { compactModelLabel } from '../domain/runtime';
 import { ContextRing } from './ContextRing';
 import { lazyPopover } from './lazyPopover';
@@ -26,7 +26,6 @@ export function ContextMeter() {
   if (!session || !usage || !visible) return null;
 
   const reading = readContext(usage);
-  const limit = reading.limit;
   const summary = `Context window: ${describeContext(reading)}`;
   const model = compactModelLabel(session.activeModel || '');
   const close = () => {
@@ -38,7 +37,7 @@ export function ContextMeter() {
       <button
         ref={trigger}
         type="button"
-        class={`composer-icon-btn context-meter${limit === undefined ? ' context-meter-count' : ''}`}
+        class="composer-icon-btn context-meter"
         data-tone={reading.tone}
         aria-haspopup="dialog"
         aria-controls={cardID}
@@ -49,11 +48,7 @@ export function ContextMeter() {
         onFocus={() => void LazyContextCard.preload()}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        {limit === undefined ? (
-          `${formatTokens(reading.used)} tokens`
-        ) : (
-          <ContextRing reading={reading} size={16} stroke={2.25} />
-        )}
+        <ContextRing reading={reading} size={16} stroke={2.25} />
       </button>
       {open && (
         <LazyContextCard

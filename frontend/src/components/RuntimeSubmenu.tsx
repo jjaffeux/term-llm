@@ -10,6 +10,7 @@ import {
 import { Icon } from './Icon';
 import { RuntimeMCP } from './RuntimeMCP';
 import { SpeedBolts } from './SpeedBolts';
+import { runtimeRowKey } from './runtime-row-key';
 
 export const submenuTitles = {
   models: 'More models',
@@ -46,7 +47,7 @@ export function RuntimeChoices({
   options,
   selected,
   disabled,
-  numbered,
+  numbered = true,
   onSelect,
 }: {
   label: string;
@@ -58,28 +59,32 @@ export function RuntimeChoices({
 }) {
   return (
     <div role="radiogroup" aria-label={label}>
-      {options.map((option, index) => (
-        <button
-          key={option.id}
-          type="button"
-          role="radio"
-          class="runtime-row"
-          aria-checked={option.id === selected}
-          disabled={disabled}
-          onClick={() => onSelect(option.id)}
-        >
-          <span class="runtime-row-label">{option.label}</span>
-          {option.id === selected ? (
-            <Icon name="check" class="runtime-row-check" />
-          ) : (
-            numbered && (
-              <span class="runtime-row-value runtime-row-key" aria-hidden="true">
-                {index + 1}
-              </span>
-            )
-          )}
-        </button>
-      ))}
+      {options.map((option, index) => {
+        const numberKey = numbered ? runtimeRowKey(index, disabled) : undefined;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            role="radio"
+            class="runtime-row"
+            data-number-key={numberKey}
+            aria-checked={option.id === selected}
+            disabled={disabled}
+            onClick={() => onSelect(option.id)}
+          >
+            <span class="runtime-row-label">{option.label}</span>
+            {option.id === selected ? (
+              <Icon name="check" class="runtime-row-check" />
+            ) : (
+              numberKey && (
+                <span class="runtime-row-value runtime-row-key" aria-hidden="true">
+                  {numberKey}
+                </span>
+              )
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }

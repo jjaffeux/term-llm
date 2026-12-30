@@ -98,15 +98,20 @@ export function ProviderSettings() {
               />
             ))}
           </ul>
-          <button
-            ref={from === addingRow ? focusOnMount : undefined}
-            class="btn provider-add"
-            type="button"
-            onClick={() => setScreen({ at: 'add' })}
-          >
-            <Icon name="add" />
-            Add provider
-          </button>
+          {status.choices.length > 0 && (
+            <button
+              ref={from === addingRow ? focusOnMount : undefined}
+              class="btn provider-add"
+              type="button"
+              onClick={() => setScreen({ at: 'add' })}
+            >
+              <Icon name="add" />
+              Add provider
+            </button>
+          )}
+          {status.choices.length === 0 && status.providers.length === 0 && (
+            <p class="settings-help">No providers are available.</p>
+          )}
         </>
       )}
     </div>

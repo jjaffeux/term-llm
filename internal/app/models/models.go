@@ -347,7 +347,7 @@ func printModelRow(providerType config.ProviderType, m core.ModelInfo, providerH
 		}
 	}
 	if len(m.ReasoningEfforts) > 0 {
-		fmt.Printf(" (effort: %s)", strings.Join(m.ReasoningEfforts, ", "))
+		fmt.Printf(" (effort: %s)", strings.Join(core.OrderReasoningEfforts(m.ReasoningEfforts), ", "))
 	}
 	if len(m.ReasoningModes) > 0 {
 		fmt.Printf(" (mode: %s)", strings.Join(m.ReasoningModes, ", "))

@@ -34,7 +34,7 @@ func TestParseGrokCatalogFiltersUnknownSafeEfforts(t *testing.T) {
 	if len(models) != 2 {
 		t.Fatalf("models = %+v, want both future models retained", models)
 	}
-	if got := strings.Join(models[0].ReasoningEfforts, ","); got != "high,low" {
+	if got := strings.Join(models[0].ReasoningEfforts, ","); got != "low,high" {
 		t.Fatalf("known efforts = %q, want high,low", got)
 	}
 	if len(models[1].ReasoningEfforts) != 0 {

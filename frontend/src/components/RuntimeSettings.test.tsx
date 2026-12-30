@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { APIError } from '../api/client';
 import { StoreContext } from '../app/context';
 import { AppStore } from '../stores/app-store';
 import { extensionHost } from '../stores/extension-host';
 import { extensionRuntime } from '../stores/extension-runtime';
-import { testConfig } from '../stores/store-test-fixtures';
+import { testConfig, testSession } from '../stores/store-test-fixtures';
 import { RuntimePicker, RuntimeSettings } from './RuntimePicker';
 
 function deferred<T>() {
@@ -399,7 +400,48 @@ describe('RuntimeSettings menu', () => {
     expect(screen.getByRole('radio', { name: 'sol' })).toBeChecked();
     expect(
       screen.getByRole('button', { name: /^Runtime settings: sol, ChatGPT/ }),
-    ).toHaveTextContent('ChatGPTsol');
+    ).toHaveTextContent(/^sol$/);
+  });
+
+  it('moves the number keys to the providers while their submenu is open', async () => {
+    const s = setup();
+    s.endpoints.models = vi.fn(async () => ({ data: [{ id: 'sol' }, { id: 'luna' }] }));
+    s.runtime.modelCatalogs.value = {
+      openai: ids.map((id) => ({ id, name: id, provider: 'openai' })),
+    };
+    s.selectedModel.value = 'one';
+    s.providers.value = [
+      ...s.providers.value,
+      ...Array.from({ length: 9 }, (_, index) => ({ id: `p${index}`, name: `p${index}` })),
+    ];
+    await openPopover();
+    const keys = (group: string) =>
+      within(screen.getByRole('radiogroup', { name: group }))
+        .getAllByRole('radio')
+        .map((row) => row.querySelector('.runtime-row-key')?.textContent || '');
+    expect(keys('Model')).toEqual(['', '2', '3', '4']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Providers' }));
+    expect(keys('Model')).toEqual(['', '', '', '']);
+    expect(keys('Providers')).toEqual(['', '2', '3', '4', '5', '6', '7', '8', '9', '', '']);
+
+    act(() => {
+      s.sendPending.value = true;
+    });
+    expect(keys('Providers').join('')).toBe('');
+    await userEvent.keyboard('2');
+    expect(s.selectedProvider.value).toBe('openai');
+    act(() => {
+      s.sendPending.value = false;
+    });
+
+    await userEvent.keyboard('2');
+    expect(s.selectedProvider.value).toBe('chatgpt');
+    expect(screen.queryByRole('group', { name: 'Providers' })).not.toBeInTheDocument();
+    await screen.findByRole('radio', { name: 'luna' });
+    expect(keys('Model')).toEqual(['', '2']);
+    await userEvent.keyboard('2');
+    expect(s.selectedModel.value).toBe('luna');
   });
 
   it('turns MCP servers on and off and opens their settings', async () => {
@@ -425,6 +467,19 @@ describe('RuntimeSettings menu', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Enable github' }));
     expect(s.endpoints.setMCP).toHaveBeenCalledWith(expect.any(String), ['linear', 'github']);
     expect(await screen.findByRole('checkbox', { name: 'Disable github' })).toBeChecked();
+    const keys = () =>
+      [...screen.getByRole('group', { name: 'MCP servers' }).querySelectorAll('.runtime-row-key')]
+        .map((key) => key.textContent)
+        .join();
+    expect(keys()).toBe('1,2');
+    await userEvent.keyboard('2');
+    expect(s.endpoints.setMCP).toHaveBeenLastCalledWith(expect.any(String), ['github']);
+    act(() => {
+      s.mcp.value = { ...s.mcp.value, loading: true };
+    });
+    expect(keys()).toBe(',');
+    await userEvent.keyboard('1');
+    expect(s.endpoints.setMCP).toHaveBeenCalledTimes(2);
     await userEvent.click(screen.getByRole('button', { name: 'Manage MCPs' }));
     expect(nativeMenu()).not.toBeInTheDocument();
     expect(s.modal.value).toBe('mcp');
@@ -466,4 +521,32 @@ describe('RuntimeSettings menu', () => {
     expect(s.modal.value).toBe('settings');
     expect(s.settingsTab.value).toBe('providers');
   });
+});
+
+it('shows Auto on the button after choosing it in a chat that used another effort', async () => {
+  const s = setup();
+  const active = { activeProvider: 'openai', activeModel: 'gpt-5', activeEffort: 'high' };
+  s.sessions.value = [testSession({ id: 's1', ...active })];
+  s.activeSessionId.value = 's1';
+  s.draftActive.value = false;
+  s.selectedEffort.value = 'high';
+  const { trigger } = await openPopover();
+  expect(trigger).toHaveAccessibleName(/high effort/);
+
+  const slider = screen.getByRole('slider', { name: 'Reasoning effort' });
+  fireEvent.change(slider, { target: { value: '0' } });
+  expect(slider).toHaveAttribute('aria-valuetext', 'Auto');
+  expect(trigger).not.toHaveAccessibleName(/effort/);
+
+  await userEvent.click(screen.getByRole('radio', { name: /GPT-5/ }));
+  expect(trigger).not.toHaveAccessibleName(/effort/);
+
+  s.endpoints.createResponse = vi.fn(async () => {
+    throw new APIError('stop', 400);
+  });
+  s.prompt.value = 'Hi';
+  await act(() => s.send());
+  const body = vi.mocked(s.endpoints.createResponse).mock.calls[0][0];
+  expect(body).toHaveProperty('model_swap');
+  expect(body).not.toHaveProperty('reasoning_effort');
 });

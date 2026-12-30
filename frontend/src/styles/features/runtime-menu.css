@@ -164,11 +164,12 @@ label.runtime-row {
 
 .effort-value {
   margin-left: auto;
-  text-transform: capitalize;
+  text-transform: lowercase;
 }
 
 .effort-slider {
   --thumb: 24px;
+  --offset: calc(var(--effort-position) * (100% - var(--thumb) - 4px));
 
   position: relative;
   height: 28px;
@@ -182,9 +183,33 @@ label.runtime-row {
   content: '';
   position: absolute;
   inset: 0 auto 0 0;
-  width: calc(var(--thumb) + 4px + var(--effort-position) * (100% - var(--thumb) - 4px));
+  width: calc(var(--thumb) + 4px + var(--offset));
   border-radius: inherit;
   background: color-mix(in oklab, var(--text) 14%, transparent);
+}
+
+/* Draw the thumb with the fill so both can ease onto a stop after release. */
+.effort-slider::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: calc(2px + var(--offset));
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .effort-slider[data-dragging='false']::before {
+    transition: width 140ms ease-out;
+  }
+
+  .effort-slider[data-dragging='false']::after {
+    transition: left 140ms ease-out;
+  }
 }
 
 .effort-stops {
@@ -210,28 +235,21 @@ label.runtime-row {
   margin: 0;
   padding: 0 2px;
   appearance: none;
-  outline: none;
-  background: transparent;
+  opacity: 0;
   cursor: pointer;
+  touch-action: pan-y;
 }
 
 .effort-slider input::-webkit-slider-thumb {
   width: var(--thumb);
   height: var(--thumb);
   appearance: none;
-  border: 0;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
 }
 
 .effort-slider input::-moz-range-thumb {
   width: var(--thumb);
   height: var(--thumb);
   border: 0;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
 }
 
 .effort-slider:has(input:focus-visible) {

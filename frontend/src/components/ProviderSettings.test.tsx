@@ -79,6 +79,29 @@ const chooseAction = async (id: string, action: string) => {
   fireEvent.click(screen.getByRole('menuitem', { name: action }));
 };
 
+it('hides Add provider and closes the picker when no choices remain', async () => {
+  const { status } = setup(
+    {
+      providers: [added('openai', { removable: false })],
+      choices: [choice('custom', { custom: true })],
+    },
+    () => undefined,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Add provider' }));
+  expect(screen.getByRole('button', { name: 'custom' })).toBeVisible();
+
+  status.choices = [];
+  fireEvent.focus(window);
+  expect(await screen.findByText('openai')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Add provider' })).toBeNull();
+});
+
+it('shows an empty state when there are neither providers nor choices', async () => {
+  setup({ providers: [], choices: [] }, () => undefined);
+  expect(await screen.findByText('No providers are available.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Add provider' })).toBeNull();
+});
+
 it('adds a second key for one provider and offers it for chat once settings close', async () => {
   const { store, post, unmount } = setup(
     {

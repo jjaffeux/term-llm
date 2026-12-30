@@ -561,18 +561,8 @@
   box-shadow: 0 0 0 2px var(--accent);
 }
 
-.composer-runtime-provider {
-  flex: 0 100 auto;
-  min-width: 0;
-  max-width: 9rem;
-  overflow: hidden;
-  color: var(--text-muted);
-  text-overflow: ellipsis;
-}
-
 .composer-runtime-effort {
   color: var(--text-muted);
-  text-transform: capitalize;
 }
 
 .speed-bolts {

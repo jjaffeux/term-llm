@@ -112,6 +112,7 @@ func discoveryModelFacts(cfg *config.Config, provider string, model core.ModelIn
 			model.DefaultReasoningEffort = ""
 		}
 	}
+	model.ReasoningEfforts = core.OrderReasoningEfforts(model.ReasoningEfforts)
 	return model
 }
 

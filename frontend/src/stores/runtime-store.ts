@@ -384,7 +384,8 @@ export class RuntimeStore {
         const nextModels = this.modelCatalogs.peek()[update.activeCatalogProvider];
         if (nextModels) this.models.value = nextModels;
       }
-      if (update.explicitAutoEffort) this.explicitAutoEffort.value = update.explicitAutoEffort;
+      if (update.explicitAutoEffort !== undefined)
+        this.explicitAutoEffort.value = update.explicitAutoEffort;
       if (update.speed !== undefined) {
         this.setSpeedTier(update.speed);
       }
@@ -467,7 +468,8 @@ export class RuntimeStore {
       effort: [this.selectedEffort, keys.selectedEffort],
       reasoning: [this.selectedReasoningMode, keys.selectedReasoningMode],
     } as const;
-    if (name !== 'reasoning') this.clearExplicitAutoEffort();
+    // Explicit Auto names its provider and model, so changing those only suspends it.
+    if (name === 'effort') this.clearExplicitAutoEffort();
     const [target, key] = map[name];
     target.value = value;
     if (value) storage.setItem(key, value);

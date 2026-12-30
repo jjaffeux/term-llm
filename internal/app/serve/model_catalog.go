@@ -49,7 +49,11 @@ func (s *serveServer) listModels(ctx context.Context, queryProvider string, fall
 	// even when that instance uses the public API root.
 	listCtx, stop := s.contextWithShutdown(ctx)
 	defer stop()
-	models, err := s.modelsCache.RefreshShared(listCtx, effectiveName, func(ctx context.Context) ([]core.ModelInfo, bool, error) {
+	var saved []core.ModelInfo
+	if fallback {
+		saved = llm.SavedSlowCatalog(cfg, effectiveName)
+	}
+	models, err := s.modelsCache.RefreshBehind(listCtx, effectiveName, saved, func(ctx context.Context) ([]core.ModelInfo, bool, error) {
 		ctx, stop := s.contextWithShutdown(ctx)
 		defer stop()
 		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)

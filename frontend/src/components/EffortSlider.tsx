@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 
 export function EffortSlider({
   efforts,
@@ -10,9 +10,14 @@ export function EffortSlider({
   onChange: (effort: string) => void;
 }) {
   const selected = Math.max(0, efforts.indexOf(effort));
-  const [index, setIndex] = useState(selected);
-  useEffect(() => setIndex(selected), [selected, efforts.length]);
-  const label = efforts[index] || 'Auto';
+  const [dragPosition, setDragPosition] = useState<number | null>(null);
+  const dragging = dragPosition !== null;
+  const position = dragPosition ?? selected;
+  const label = efforts[Math.round(position)] || 'Auto';
+  const commit = (value: number) => {
+    const index = Math.round(value);
+    if (index !== selected) onChange(efforts[index]);
+  };
   return (
     <div class="effort">
       <div class="runtime-row">
@@ -20,7 +25,8 @@ export function EffortSlider({
       </div>
       <div
         class="effort-slider"
-        style={{ '--effort-position': index / Math.max(1, efforts.length - 1) }}
+        data-dragging={dragging}
+        style={{ '--effort-position': position / Math.max(1, efforts.length - 1) }}
       >
         <span class="effort-stops" aria-hidden="true">
           {efforts.map((entry) => (
@@ -31,12 +37,26 @@ export function EffortSlider({
           type="range"
           min={0}
           max={efforts.length - 1}
-          step={1}
-          value={index}
+          step={dragging ? 'any' : 1}
+          value={position}
           aria-label="Reasoning effort"
           aria-valuetext={label}
-          onInput={(event) => setIndex(event.currentTarget.valueAsNumber)}
-          onChange={(event) => onChange(efforts[event.currentTarget.valueAsNumber])}
+          onPointerDown={(event) => {
+            if (event.button === 0) setDragPosition(selected);
+          }}
+          onPointerUp={(event) => {
+            if (!dragging) return;
+            setDragPosition(null);
+            commit(event.currentTarget.valueAsNumber);
+          }}
+          onPointerCancel={() => setDragPosition(null)}
+          onInput={(event) => {
+            if (dragging) setDragPosition(event.currentTarget.valueAsNumber);
+          }}
+          // Preact compat also sends input events to onChange. Only pointerup commits a drag.
+          onChange={(event) => {
+            if (!dragging) commit(event.currentTarget.valueAsNumber);
+          }}
         />
       </div>
     </div>

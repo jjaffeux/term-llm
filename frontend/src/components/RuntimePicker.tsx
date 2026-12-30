@@ -63,7 +63,6 @@ export function RuntimePicker() {
           else open.value = true;
         }}
       >
-        {providerName && <span class="composer-runtime-provider">{providerName}</span>}
         <span class={`chip-label ${!selectedModel && fallbackModel ? 'stats-muted' : ''}`}>
           {displayModel}
         </span>

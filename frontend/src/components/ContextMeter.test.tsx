@@ -43,7 +43,7 @@ describe('context meter', () => {
     expect(meter()).toHaveAccessibleName(
       'Context window: 22% used, 35.2k of 160k tokens (estimated)',
     );
-    expect(meter()).toHaveTextContent('');
+    expect(meter().textContent).toBe('');
     expect(meter().querySelector('.context-ring-fill')).not.toBeNull();
     expect(meter()).toHaveAttribute('data-tone', 'calm');
 
@@ -84,12 +84,17 @@ describe('context meter', () => {
     expect(card.querySelector('.context-popover-note')).toBeNull();
   });
 
-  it('shows only the token count when the window size is unknown', async () => {
+  it('shows an empty ring when the window size is unknown', async () => {
     renderMeter({ contextUsage: reading({ inputLimit: undefined }) });
-    expect(meter()).toHaveTextContent('35.2k tokens');
-    expect(meter().querySelector('svg')).toBeNull();
+    expect(meter()).toHaveAccessibleName(
+      'Context window: 35.2k tokens, window size unknown (estimated)',
+    );
+    expect(meter().textContent).toBe('');
+    expect(meter().querySelector('.context-ring-track')).not.toBeNull();
+    expect(meter().querySelector('.context-ring-fill')).toBeNull();
     await userEvent.click(meter());
     const card = await screen.findByRole('dialog', { name: 'Context window' });
+    expect(card).toHaveTextContent('In context35.2k');
     expect(card).toHaveTextContent('WindowUnknown');
     expect(card).toHaveTextContent('The window size for this model is not known.');
   });

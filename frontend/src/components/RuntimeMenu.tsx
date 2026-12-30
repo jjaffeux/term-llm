@@ -41,6 +41,7 @@ export function RuntimeMenu({
   onClose: () => void;
 }) {
   const store = useStore();
+  const menus = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const opened = useRef<OpenSubmenu>('');
@@ -67,9 +68,11 @@ export function RuntimeMenu({
     const row = menu.current?.querySelector<HTMLElement>(`[data-submenu="${submenu}"]`);
     if (!row || !menu.current || !panel.current) return;
     const main = menu.current.getBoundingClientRect();
-    const { style, dataset, offsetWidth, offsetHeight } = panel.current;
-    dataset.side = main.left < offsetWidth + 12 ? 'right' : 'left';
+    const { style, dataset } = panel.current;
+    // Caps the panel's height, so set it before measuring.
     style.setProperty('--submenu-room', `${main.bottom - 8}px`);
+    const { offsetWidth, offsetHeight } = panel.current;
+    dataset.side = main.left < offsetWidth + 12 ? 'right' : 'left';
     const rowTop = row.getBoundingClientRect().top - main.top - menu.current.clientTop;
     style.top = `min(${rowTop}px - var(--panel-padding), ${main.height - offsetHeight}px)`;
   });
@@ -77,6 +80,13 @@ export function RuntimeMenu({
   const chooseModel = (id: string) => {
     store.setPreference('model', id);
     onSubmenu('');
+  };
+  const chooseEffort = (value: string) => {
+    store.setPreference('effort', value);
+    const sessionId = store.activeSessionId.peek();
+    // Otherwise Auto would fall back to the effort this chat last used.
+    if (!value && sessionId)
+      store.runtime.explicitAutoEffort.value = { sessionId, provider: providerID, model };
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -86,13 +96,15 @@ export function RuntimeMenu({
       ...(root?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)') || []),
     ].filter((item) => !item.matches('.runtime-back') || item.offsetParent);
     const at = items.indexOf(target);
-    const numbered = !submenu && !locked && shortlist[Number(event.key) - 1];
+    const numbered = menus.current?.querySelector<HTMLElement>(
+      `[data-number-key="${Number(event.key)}"]`,
+    );
     if (event.key === 'ArrowDown') items[(at + 1) % items.length]?.focus();
     else if (event.key === 'ArrowUp') items.at(at < 0 ? -1 : at - 1)?.focus();
     else if (event.key === 'ArrowRight' && target.dataset.submenu)
       onSubmenu(target.dataset.submenu as RuntimeSubmenuName);
     else if (event.key === 'ArrowLeft' && root === panel.current) onSubmenu('');
-    else if (numbered) chooseModel(numbered.id);
+    else if (numbered) numbered.click();
     else return;
     event.preventDefault();
   };
@@ -115,7 +127,7 @@ export function RuntimeMenu({
   const reasoning =
     reasoningModes.find(({ id }) => id === store.selectedReasoningMode.value)?.label || 'Standard';
   return (
-    <div class="runtime-menus" onKeyDown={onKeyDown}>
+    <div ref={menus} class="runtime-menus" onKeyDown={onKeyDown}>
       <div ref={menu} class="runtime-panel runtime-menu" tabIndex={-1}>
         {providers.length > 1 && shortlist.length > 0 && (
           <div class="runtime-group">
@@ -128,17 +140,13 @@ export function RuntimeMenu({
             options={modelChoices(shortlist)}
             selected={model}
             disabled={locked}
-            numbered
+            numbered={!submenu}
             onSelect={chooseModel}
           />
         )}
         {more.length > 0 && submenuRow('models')}
         <div class="runtime-section">
-          <EffortSlider
-            efforts={efforts}
-            effort={effort}
-            onChange={(value) => store.setPreference('effort', value)}
-          />
+          <EffortSlider efforts={efforts} effort={effort} onChange={chooseEffort} />
           {tiers.length > 0 && submenuRow('speed', <SpeedBolts tier={speedTier} />, speed)}
           {notice && (
             <div class="speed-notice" role="status">

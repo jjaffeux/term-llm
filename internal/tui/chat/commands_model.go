@@ -236,7 +236,7 @@ func normalizedModelReasoningEfforts(efforts []string) []string {
 		seen[effort] = true
 		out = append(out, effort)
 	}
-	return out
+	return core.OrderReasoningEfforts(out)
 }
 
 func (m *Model) pendingStreamEffortStatus() (label string, applied bool, ok bool) {

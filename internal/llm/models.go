@@ -630,19 +630,19 @@ func defaultBaseModelAndEffortForProvider(provider, model string) (base string, 
 
 // ReasoningEffortsForProviderModel returns the valid suffix-based reasoning
 // efforts for the provider/model pair. If model is already suffixed with a
-// supported effort, the efforts for its base model are returned.
+// supported effort, the efforts for its base model are returned, lowest first.
 func ReasoningEffortsForProviderModel(provider, model string) []string {
 	if _, _, efforts := configBaseModelAndEffortForProvider(provider, model); len(efforts) > 0 {
-		return efforts
+		return core.OrderReasoningEfforts(efforts)
 	}
 	base, _ := BaseModelAndEffortForProvider(provider, model)
 	if base == "" {
 		return nil
 	}
 	if efforts := configReasoningEffortsForProviderModel(provider, base); len(efforts) > 0 {
-		return efforts
+		return core.OrderReasoningEfforts(efforts)
 	}
-	return reasoningEffortsForProviderBaseModel(provider, base)
+	return core.OrderReasoningEfforts(reasoningEffortsForProviderBaseModel(provider, base))
 }
 
 // ExpandWithEffortVariantsForProvider expands a model list by appending valid

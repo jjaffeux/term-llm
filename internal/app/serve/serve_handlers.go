@@ -2428,10 +2428,7 @@ func (s *serveServer) handleProviders(w http.ResponseWriter, r *http.Request) {
 	cfg, providers := s.currentConfig(), s.offeredProviders()
 	items := make([]map[string]any, 0, len(providers))
 	for _, p := range providers {
-		models := p.Models
-		if models == nil {
-			models = []string{}
-		}
+		models := modelcatalog.StarterIDs(cfg, p.Name)
 		defaultModel := ""
 		serviceTier := ""
 		if pc, ok := cfg.Providers[p.Name]; ok {

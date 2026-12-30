@@ -338,9 +338,11 @@ func TestProductionBundleSizeBudgets(t *testing.T) {
 		"dist/assets/StatsModal.css":  {raw: 5_000, gzip: 1_600},
 		// The header context meter's details card measured 3.18/1.33 kB JS and
 		// 2.53/0.95 kB CSS; it loads on the meter's first hover, focus or open.
-		"dist/chunks/ContextCard.js":     {raw: 3_500, gzip: 1_500},
-		"dist/assets/ContextCard.css":    {raw: 2_800, gzip: 1_100},
-		"dist/chunks/RuntimeSettings.js": {raw: 10_600, gzip: 4_200},
+		"dist/chunks/ContextCard.js":  {raw: 3_500, gzip: 1_500},
+		"dist/assets/ContextCard.css": {raw: 2_800, gzip: 1_100},
+		// Free dragging and snapping the effort slider, plus number keys in every submenu,
+		// bring this lazy chunk to 11.17/4.41 kB.
+		"dist/chunks/RuntimeSettings.js": {raw: 11_250, gzip: 4_450},
 		// Opening MCP loads the server list; only Add loads the install form.
 		// Allow small gzip variations from hashed imports (10,747 raw, 4,100–4,102 gzip).
 		"dist/chunks/MCPModal.js":     {raw: 10_950, gzip: 4_120},

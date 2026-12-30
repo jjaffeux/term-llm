@@ -17,6 +17,7 @@ import (
 	"github.com/term-llm/term-llm/internal/appdata"
 	"github.com/term-llm/term-llm/internal/credentials"
 	"github.com/term-llm/term-llm/internal/grokprotocol"
+	"github.com/term-llm/term-llm/internal/llm/core"
 	"github.com/term-llm/term-llm/internal/oauth"
 	"github.com/term-llm/term-llm/internal/proxyclient"
 )
@@ -257,7 +258,7 @@ func knownGrokReasoningEfforts(id string, record grokModelRecord) ([]string, err
 		}
 	}
 	if len(record.ReasoningEfforts) > 0 {
-		return efforts, nil
+		return core.OrderReasoningEfforts(efforts), nil
 	}
 	if record.SupportsReasoningEffort {
 		return staticGrokReasoningEfforts(id), nil
@@ -449,7 +450,7 @@ func (scope grokCatalogScope) load() (grokModelsCache, error) {
 				filtered = append(filtered, effort)
 			}
 		}
-		model.ReasoningEfforts = filtered
+		model.ReasoningEfforts = core.OrderReasoningEfforts(filtered)
 	}
 	return cache, nil
 }

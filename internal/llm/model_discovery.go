@@ -131,6 +131,16 @@ func cachedAgyModels(pc *config.ProviderConfig) []core.ModelInfo {
 	return agyacp.CachedModelsForKey(agyacp.BoundModelCacheKey(store))
 }
 
+// SavedSlowCatalog returns the on-disk catalog of a provider whose live listing
+// takes seconds, or nil for the others. agy-bin has to launch its CLI.
+func SavedSlowCatalog(cfg *config.Config, provider string) []core.ModelInfo {
+	pc := providerConfigForCompletion(provider, false, cfg)
+	if config.InferProviderType(provider, pc.Type) != config.ProviderTypeAgyBin {
+		return nil
+	}
+	return cachedAgyModels(&pc)
+}
+
 func cachedOAuthDiscoveryInfos(provider string, pc config.ProviderConfig) []core.ModelInfo {
 	resolved, err := ResolveModelDiscoveryConfig(provider, pc)
 	if err != nil || resolved.ProxyBinding != "" {

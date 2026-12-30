@@ -78,35 +78,9 @@ func parseModels(output string) []core.ModelInfo {
 		}
 	}
 	for i := range models {
-		sortEfforts(models[i].ReasoningEfforts)
+		models[i].ReasoningEfforts = core.OrderReasoningEfforts(models[i].ReasoningEfforts)
 	}
 	return models
-}
-
-var effortOrder = map[string]int{
-	"minimal": 0,
-	"low":     1,
-	"medium":  2,
-	"high":    3,
-	"xhigh":   4,
-	"max":     5,
-}
-
-func sortEfforts(efforts []string) {
-	slices.SortStableFunc(efforts, func(a, b string) int {
-		ra, oka := effortOrder[a]
-		rb, okb := effortOrder[b]
-		switch {
-		case oka && okb:
-			return ra - rb
-		case oka:
-			return -1
-		case okb:
-			return 1
-		default:
-			return strings.Compare(a, b)
-		}
-	})
 }
 
 // IsModelShorthand reports whether selector needs the account's live catalog.

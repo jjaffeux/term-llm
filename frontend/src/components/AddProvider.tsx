@@ -123,7 +123,7 @@ export function AddProvider({
   const groups = groupProviderChoices(status.choices);
   const choice = status.choices.find((candidate) => candidate.type === type);
   const group = choice && groups.find(({ choices }) => choices.includes(choice));
-  const done = Boolean(pending?.configured);
+  const done = pending ? pending.configured : groups.length === 0;
   useLayoutEffect(() => {
     if (done) onClose();
   }, [done, onClose]);

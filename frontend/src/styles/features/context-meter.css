@@ -20,14 +20,6 @@
   --context-tone-text: var(--danger);
 }
 
-.context-meter-count {
-  width: auto;
-  padding: 0 0.5rem;
-  font: inherit;
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-
 .context-ring {
   display: block;
   flex: none;
