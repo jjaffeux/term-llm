@@ -64,9 +64,9 @@ it.each([
     const prompt = 'Describe these frames';
     const nextCaption = 'Video frame: flight.webm at 00:07.200 of 00:08.000';
     store.prompt.value = prompt;
-    expect(store.composer.addAttachments([image(0)], frameCaption)).toBe(1);
+    expect(store.composer.addAttachments([image(0)], { frameCaption })).toBe(1);
     expect(store.composer.addAttachments([image(1)])).toBe(1);
-    expect(store.composer.addAttachments([image(2)], nextCaption)).toBe(1);
+    expect(store.composer.addAttachments([image(2)], { frameCaption: nextCaption })).toBe(1);
     await vi.waitFor(() =>
       expect(store.attachments.value.map(({ status }) => status)).toEqual([
         'ready',
@@ -410,7 +410,7 @@ describe('upload reference attachments', () => {
     }
   });
 
-  it('keeps successes and IDs across failure/reload, retries from saved Blob, and saves nothing once uploaded', async () => {
+  it('keeps successes and IDs across failure/reload, retries from saved Blob, and drops a removed picture', async () => {
     // fake-indexeddb uses Node's structuredClone, which cannot clone jsdom's
     // Blob internals. Store native Blob bytes to model the browser IDB boundary.
     const put = blobs.DraftBlobStore.prototype.put;
@@ -429,7 +429,7 @@ describe('upload reference attachments', () => {
       return result(0);
     });
     first.addAttachments([image(0)]);
-    first.composer.addAttachments([image(1)], frameCaption);
+    first.composer.addAttachments([image(1)], { frameCaption });
     await vi.waitFor(() =>
       expect(first.attachments.value.map((entry) => entry.status)).toEqual(['ready', 'error']),
     );
@@ -454,7 +454,7 @@ describe('upload reference attachments', () => {
         expect(restored.attachments.value.map((entry) => entry.status)).toEqual(['ready', 'error']),
       );
       expect(restored.attachments.value[0].uploadId).toBe(uploadID(0));
-      expect(restored.attachments.value[0].file).toBeUndefined();
+      expect(restored.attachments.value[0].file).toBeDefined();
       expect(restored.endpoints.uploadAttachment).not.toHaveBeenCalled();
       expect(restored.attachments.value[1].file).toBeUndefined();
       restored.composer.applyAttachmentPolicy({ ...DEFAULT_ATTACHMENT_POLICY, uploadRefs: true });
@@ -489,7 +489,8 @@ describe('upload reference attachments', () => {
         input: [{ content: [{ type: 'input_upload', upload_id: uploadID(0) }] }],
       });
       const saved = new blobs.DraftBlobStore();
-      for (const id of ids) expect(await saved.get(id!)).toBeNull();
+      expect(await saved.get(ids[0]!)).toMatchObject({ id: ids[0] });
+      expect(await saved.get(ids[1]!)).toBeNull();
       saved.close();
     } finally {
       restored.dispose();
