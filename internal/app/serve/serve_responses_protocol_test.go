@@ -2015,7 +2015,7 @@ func TestHandleProviders_ReturnsList(t *testing.T) {
 		DefaultProvider: "anthropic",
 		Providers: map[string]config.ProviderConfig{
 			"anthropic": {Model: "claude-sonnet-4-6"},
-			"openai":    {Model: "gpt-5", ServiceTier: "fast"},
+			"openai":    {Model: "gpt-5", ServiceTier: "fast", APIKey: "test"},
 		},
 	}
 	srv := &serveServer{cfgRef: cfg}

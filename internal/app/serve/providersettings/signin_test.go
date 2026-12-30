@@ -1,0 +1,133 @@
+package providersettings
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/term-llm/term-llm/internal/app/proxy/deviceflow"
+	"github.com/term-llm/term-llm/internal/app/runtime"
+	"github.com/term-llm/term-llm/internal/config"
+	"github.com/term-llm/term-llm/internal/credentials"
+	"github.com/term-llm/term-llm/internal/oauth"
+	"github.com/term-llm/term-llm/internal/testutil/must"
+)
+
+type issuer struct {
+	approve chan error
+	stopped int
+}
+
+func (i *issuer) start(_ context.Context, kind string, _ http.RoundTripper) (deviceflow.Challenge, deviceflow.Poll, error) {
+	return deviceflow.Challenge{VerificationURL: "https://issuer.example/device", UserCode: "ABCD-1234"}, func(ctx context.Context) (deviceflow.Credentials, error) {
+		select {
+		case err := <-i.approve:
+			return deviceflow.Credentials{AccessToken: "secret-access", RefreshToken: "secret-refresh", GitHubToken: "secret-github", AccountID: "me", ExpiresAt: time.Now().Add(time.Hour).Unix()}, err
+		case <-ctx.Done():
+			i.stopped++
+			return deviceflow.Credentials{}, ctx.Err()
+		}
+	}, nil
+}
+
+func signInFixture(t *testing.T) (*issuer, *runtime.LiveConfig, *Handler, *[]string) {
+	t.Helper()
+	isolate(t, "provider_discovery: config\n")
+	cfg, err := config.Load()
+	must.NoErr(t, err)
+	server, live, changed := &issuer{approve: make(chan error)}, &runtime.LiveConfig{}, new([]string)
+	handler := &Handler{Live: live, Startup: cfg, Changed: func(name string) { *changed = append(*changed, name) }, start: server.start}
+	return server, live, handler, changed
+}
+
+func TestSignInSavesTheLoginAndEnablesTheProvider(t *testing.T) {
+	for id, token := range map[string]func() (string, error){
+		"chatgpt": func() (string, error) { c, err := credentials.GetChatGPTCredentials(); return c.RefreshToken, err },
+		"grok":    func() (string, error) { c, err := credentials.GetGrokCredentials(); return c.RefreshToken, err },
+		"copilot": func() (string, error) { c, err := credentials.GetCopilotCredentials(); return c.AccessToken, err },
+	} {
+		t.Run(id, func(t *testing.T) {
+			server, live, handler, changed := signInFixture(t)
+			synctest.Test(t, func(t *testing.T) {
+				server.approve = make(chan error)
+				p := find(t, post(t, handler, `{"op":"sign_in","provider":"`+id+`"}`, http.StatusOK), id)
+				if p.Configured || p.SignInCode != "ABCD-1234" || p.SignInURL != "https://issuer.example/device" {
+					t.Fatalf("pending = %+v", p)
+				}
+				server.approve <- nil
+				synctest.Wait()
+				p = find(t, post(t, handler, `{"op":"read"}`, http.StatusOK), id)
+				if !p.Configured || p.SignInCode != "" || p.Error != "" {
+					t.Fatalf("signed in = %+v", p)
+				}
+			})
+			got, err := token()
+			must.NoErr(t, err)
+			if want := map[bool]string{true: "secret-github", false: "secret-refresh"}[id == "copilot"]; got != want {
+				t.Fatalf("saved token = %q, want %q", got, want)
+			}
+			loaded, err := config.Load()
+			must.NoErr(t, err)
+			if !loaded.ProviderDeclared(id) || !live.Current(nil).ProviderDeclared(id) || len(*changed) != 1 {
+				t.Fatalf("provider not enabled; changed = %v", *changed)
+			}
+		})
+	}
+}
+
+func TestSignInCanFailBeCancelledAndExpire(t *testing.T) {
+	isolate(t, "")
+	synctest.Test(t, func(t *testing.T) {
+		server, done := &issuer{approve: make(chan error)}, make(chan struct{})
+		handler := &Handler{Live: &runtime.LiveConfig{}, Startup: &config.Config{}, Shutdown: done, Changed: func(string) { t.Error("reported a change") }, start: server.start}
+		begin := func() { post(t, handler, `{"op":"sign_in","provider":"grok"}`, http.StatusOK) }
+		grok := func() Provider { return find(t, post(t, handler, `{"op":"read"}`, http.StatusOK), "grok") }
+
+		begin()
+		server.approve <- oauth.ErrGrokAccessDenied
+		synctest.Wait()
+		if p := grok(); p.Error != "Grok sign-in was declined; start again" || p.SignInCode != "" {
+			t.Fatalf("declined = %+v", p)
+		}
+
+		begin()
+		begin()
+		synctest.Wait()
+		if server.stopped != 1 {
+			t.Fatal("restarting left the first attempt polling")
+		}
+		post(t, handler, `{"op":"cancel_sign_in","provider":"grok"}`, http.StatusOK)
+		synctest.Wait()
+		if p := grok(); server.stopped != 2 || p.SignInCode != "" || p.Error != "" {
+			t.Fatalf("cancelled = %+v", p)
+		}
+
+		begin()
+		time.Sleep(signInLifetime + time.Second)
+		synctest.Wait()
+		if p := grok(); p.Error != "Grok sign-in expired; start again" {
+			t.Fatalf("expired = %+v", p)
+		}
+
+		begin()
+		close(done)
+		synctest.Wait()
+		if server.stopped != 4 {
+			t.Fatal("shutdown left a sign-in polling")
+		}
+	})
+	if credentials.GrokCredentialsExist() {
+		t.Fatal("an unfinished sign-in was saved")
+	}
+}
+
+func TestSignInReportsAStartFailure(t *testing.T) {
+	isolate(t, "")
+	handler := &Handler{Live: &runtime.LiveConfig{}, Startup: &config.Config{}, start: func(context.Context, string, http.RoundTripper) (deviceflow.Challenge, deviceflow.Poll, error) {
+		return deviceflow.Challenge{}, nil, errors.New("secret reply")
+	}}
+	post(t, handler, `{"op":"sign_in","provider":"chatgpt"}`, http.StatusBadGateway)
+}

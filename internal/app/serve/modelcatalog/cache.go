@@ -148,6 +148,12 @@ func (c *RowCache) snapshot(key string, now time.Time) ([]core.ModelInfo, bool, 
 	return cloneRows(entry.rows), now.Before(entry.expiresAt), false
 }
 
+func (c *RowCache) Forget(key string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.entries, key)
+}
+
 // Close discards all cached rows, rejects future writes and refreshes, and
 // returns a channel that closes once all active refreshes finish.
 func (c *RowCache) Close() <-chan struct{} {

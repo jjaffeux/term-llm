@@ -20,7 +20,10 @@ import (
 // persisted serve run. It never delays or changes the response run itself.
 func (s *serveServer) scheduleAutoTitle(sessionID, providerKey string) {
 	sessionID = strings.TrimSpace(sessionID)
-	if sessionID == "" || s == nil || s.store == nil || s.cfgRef == nil || !s.cfgRef.Serve.AutoTitle {
+	if sessionID == "" || s == nil || s.store == nil {
+		return
+	}
+	if cfg := s.currentConfig(); cfg == nil || !cfg.Serve.AutoTitle {
 		return
 	}
 
@@ -106,7 +109,8 @@ func (s *serveServer) autoTitleProvider(sess *session.Session, providerKey strin
 	if !policy.Restricted() {
 		return s.newAutoTitleProvider(providerKey)
 	}
-	return appruntime.AuxProviderForPolicy(s.cfgRef, policy, appruntime.ModelSelection{Provider: appruntime.ResolveSessionProviderKey(s.cfgRef, sess), Model: sess.Model}, providerKey, s.cfgRef.DefaultProvider)
+	cfg := s.currentConfig()
+	return appruntime.AuxProviderForPolicy(cfg, policy, appruntime.ModelSelection{Provider: appruntime.ResolveSessionProviderKey(cfg, sess), Model: sess.Model}, providerKey, cfg.DefaultProvider)
 }
 
 func (s *serveServer) newAutoTitleProvider(providerKey string) (core.Provider, error) {
@@ -123,21 +127,22 @@ func (s *serveServer) newAutoTitleProvider(providerKey string) (core.Provider, e
 // serve a cheap turn still gets an answer instead of failing.
 func (s *serveServer) fastProvider(providerKey string) (core.Provider, error) {
 	providerKey = strings.TrimSpace(providerKey)
-	if s.cfgRef == nil {
+	cfg := s.currentConfig()
+	if cfg == nil {
 		return nil, nil
 	}
 	if providerKey == "" {
-		providerKey = strings.TrimSpace(s.cfgRef.DefaultProvider)
+		providerKey = strings.TrimSpace(cfg.DefaultProvider)
 	}
-	provider, firstErr := llm.NewFastProvider(s.cfgRef, providerKey)
+	provider, firstErr := llm.NewFastProvider(cfg, providerKey)
 	if provider != nil {
 		return provider, nil
 	}
-	fallback := strings.TrimSpace(s.cfgRef.DefaultProvider)
+	fallback := strings.TrimSpace(cfg.DefaultProvider)
 	if fallback == "" || fallback == providerKey {
 		return nil, firstErr
 	}
-	provider, fallbackErr := llm.NewFastProvider(s.cfgRef, fallback)
+	provider, fallbackErr := llm.NewFastProvider(cfg, fallback)
 	if provider != nil {
 		return provider, nil
 	}

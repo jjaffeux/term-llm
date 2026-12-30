@@ -121,6 +121,10 @@ func (m *serveSessionManager) janitor() {
 
 func (m *serveSessionManager) evictExpired() {
 	now := time.Now()
+	m.evictIdle(func(rt *serveRuntime) bool { return now.Sub(rt.LastUsed()) > m.ttl })
+}
+
+func (m *serveSessionManager) evictIdle(retire func(*serveRuntime) bool) {
 	var stale []*serveRuntime
 
 	m.mu.Lock()
@@ -128,7 +132,7 @@ func (m *serveSessionManager) evictExpired() {
 		if _, reserved := m.reserved.Load(id); reserved {
 			continue
 		}
-		if now.Sub(rt.LastUsed()) > m.ttl && !rt.hasActiveActivity() {
+		if retire(rt) && !rt.hasActiveActivity() {
 			delete(m.sessions, id)
 			stale = append(stale, rt)
 		}

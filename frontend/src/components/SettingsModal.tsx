@@ -11,6 +11,7 @@ import { agentPickerCommon, buildAgentMenu } from '../domain/agent-selection';
 import { SettingsSelect } from './FormFields';
 import { lazyComponent } from './lazyComponent';
 import { Overlay } from './Overlay';
+import { ProviderSettings } from './ProviderSettings';
 import { ToggleSwitch } from './ToggleSwitch';
 import { useMediaQuery } from './useMediaQuery';
 import { WidgetSettings } from './WidgetSettings';
@@ -53,6 +54,11 @@ const settingsTabs = [
     label: 'Interface',
     slug: 'interface',
     description: 'Sidebar and notification preferences for this browser.',
+  },
+  {
+    label: 'Providers',
+    slug: 'providers',
+    description: 'API keys and sign-ins for chat providers.',
   },
   {
     label: 'Extensions',
@@ -471,6 +477,15 @@ export function Settings() {
             class="settings-panel"
           >
             {extensionsVisited && <LazyExtensionSettings />}
+          </div>
+          <div
+            id="settings-providers-panel"
+            role="tabpanel"
+            aria-labelledby="settings-providers-tab"
+            hidden={activeTab !== 'providers'}
+            class="settings-panel"
+          >
+            {activeTab === 'providers' && <ProviderSettings />}
           </div>
           <div
             id="settings-widgets-panel"

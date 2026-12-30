@@ -48,9 +48,9 @@ func (e *serveLiveControlExecutor) Route(ctx context.Context, request live.Route
 // factory for tests.
 func (s *serveServer) newLiveControlProvider(ctx context.Context, sessionID string) (core.Provider, error) {
 	providerKey, _ := s.persistedRuntimeIdentity(ctx, sessionID)
-	defaultProvider := ""
-	if s.cfgRef != nil {
-		defaultProvider = s.cfgRef.DefaultProvider
+	cfg, defaultProvider := s.currentConfig(), ""
+	if cfg != nil {
+		defaultProvider = cfg.DefaultProvider
 	}
 	var policy modelpolicy.Policy
 	main := appruntime.ModelSelection{Provider: providerKey}
@@ -73,7 +73,7 @@ func (s *serveServer) newLiveControlProvider(ctx context.Context, sessionID stri
 		if err != nil {
 			return nil, err
 		}
-		main = appruntime.ModelSelection{Provider: appruntime.ResolveSessionProviderKey(s.cfgRef, sess), Model: sess.Model}
+		main = appruntime.ModelSelection{Provider: appruntime.ResolveSessionProviderKey(cfg, sess), Model: sess.Model}
 		providerKey = main.Provider
 	}
 	if s.liveControlProviderFactory != nil && !policy.Restricted() {
@@ -84,14 +84,14 @@ func (s *serveServer) newLiveControlProvider(ctx context.Context, sessionID stri
 		if !policy.Restricted() {
 			return s.fastProvider(providerKey)
 		}
-		return appruntime.AuxProviderForPolicy(s.cfgRef, policy, main, providerKey, defaultProvider)
+		return appruntime.AuxProviderForPolicy(cfg, policy, main, providerKey, defaultProvider)
 	}
 	if policy.Restricted() {
-		if err := policy.CheckWithConfig(s.cfgRef, "auxiliary", provider, model); err != nil {
-			return appruntime.MainProviderForPolicy(s.cfgRef, policy, main)
+		if err := policy.CheckWithConfig(cfg, "auxiliary", provider, model); err != nil {
+			return appruntime.MainProviderForPolicy(cfg, policy, main)
 		}
 	}
-	chosen, err := llm.NewProviderByName(s.cfgRef, provider, model)
+	chosen, err := llm.NewProviderByName(cfg, provider, model)
 	if err != nil {
 		return nil, fmt.Errorf("live control provider %q: %w", provider, err)
 	}

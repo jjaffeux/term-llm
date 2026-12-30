@@ -1,4 +1,4 @@
-// Package deviceflow adapts provider OAuth device grants to session-owned proxy setup attempts.
+// Package deviceflow adapts provider OAuth device grants to sign-in attempts started from a browser.
 package deviceflow
 
 import (
@@ -62,7 +62,7 @@ func LogFailure(kind string, err error) {
 	if err == nil || kind != "copilot" || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return
 	}
-	log.Printf("proxy: %s sign-in failed: %v", Label(kind), err)
+	log.Printf("%s sign-in failed: %v", Label(kind), err)
 }
 
 // Request bounds the initial exchange by both request and attempt lifetimes.

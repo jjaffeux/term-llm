@@ -162,8 +162,8 @@ func (s *serveServer) pathNotesProvider(sess *session.Session) (core.Provider, e
 	if s.pathNotesProviderFactory != nil {
 		return s.pathNotesProviderFactory(name, sess.Model)
 	}
-	if s.cfgRef != nil {
-		return llm.NewProviderByName(s.cfgRef, name, sess.Model)
+	if cfg := s.currentConfig(); cfg != nil {
+		return llm.NewProviderByName(cfg, name, sess.Model)
 	}
 	if s.sessionMgr != nil {
 		if rt, ok := s.sessionMgr.Get(sess.ID); ok && rt != nil {

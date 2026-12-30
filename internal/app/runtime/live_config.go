@@ -65,6 +65,18 @@ func (c *LiveConfig) UpdateAgentPreference(fallback *config.Config, name string,
 	return result, nil
 }
 
+func (c *LiveConfig) UpdateProvider(fallback *config.Config, name string, edit config.ProviderEdit) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := edit.Save(name); err != nil {
+		return err
+	}
+	next := CloneConfig(c.Current(fallback))
+	edit.Apply(next, name)
+	c.current.Store(next)
+	return nil
+}
+
 // LiveConfigRef binds a long-lived runner to an optional LiveConfig and keeps
 // its agent registry preferences synchronized without races.
 type LiveConfigRef struct {
