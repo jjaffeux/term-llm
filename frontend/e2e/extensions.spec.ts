@@ -36,10 +36,11 @@ test('creates a Dracula workspace, manages extensions, and repairs a broken them
   await page.locator('#settingsBtn').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   const tabs = settings.getByRole('tab');
-  await expect(tabs).toHaveCount(5);
+  await expect(tabs).toHaveCount(6);
   await expect(tabs).toHaveText([
     'Model',
     'Interface',
+    'Providers',
     'Extensions',
     'Linked devices',
     'Connection',

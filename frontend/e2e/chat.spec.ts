@@ -769,7 +769,7 @@ test('loads, navigates sessions, opens settings and preserves normal namespace h
   await page.locator('#settingsBtn').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await expect(settings).toBeVisible();
-  await settings.getByLabel('Provider').selectOption('openai');
+  await settings.getByLabel('Provider', { exact: true }).selectOption('openai');
   expect(
     await page.evaluate(() => ({
       legacy: 'TermLLMApp' in window,
