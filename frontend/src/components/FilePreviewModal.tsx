@@ -12,9 +12,9 @@ import { Icon } from './Icon';
 import { Markdown } from './Markdown';
 import { Overlay } from './Overlay';
 
-type LineHighlighter = typeof import('../domain/rich-highlight').highlightLines;
-let cachedHighlighter: LineHighlighter | null = null;
-let loadingHighlighter: Promise<LineHighlighter> | null = null;
+type Highlighter = typeof import('../domain/rich-highlight');
+let cachedHighlighter: Highlighter | null = null;
+let loadingHighlighter: Promise<Highlighter> | null = null;
 
 const MAX_HIGHLIGHT_LINES = 2_000;
 const MAX_HIGHLIGHT_BYTES = 120_000;
@@ -67,7 +67,12 @@ function applyPreviewMarkdownPolicy(root: HTMLElement): void {
 }
 
 function useSourceHighlighting(lines: string[], language: string, enabled: boolean): string[] {
-  const [highlight, setHighlight] = useState<LineHighlighter | null>(() => cachedHighlighter);
+  // The language whose grammar download settled; a failed one still renders plain.
+  const [settled, setSettled] = useState('');
+  const highlight =
+    cachedHighlighter && (settled === language || cachedHighlighter.languageReady(language))
+      ? cachedHighlighter.highlightLines
+      : null;
 
   const withinBudget = useMemo(() => {
     if (!enabled || !language || lines.length === 0 || lines.length > MAX_HIGHLIGHT_LINES)
@@ -84,11 +89,12 @@ function useSourceHighlighting(lines: string[], language: string, enabled: boole
     if (!withinBudget || highlight) return;
     let live = true;
     loadingHighlighter ||= import('../domain/rich-highlight').then(
-      (module) => (cachedHighlighter = module.highlightLines),
+      (module) => (cachedHighlighter = module),
     );
     void loadingHighlighter.then(
-      (fn) => {
-        if (live) setHighlight(() => fn);
+      async (module) => {
+        await module.loadLanguage(language);
+        if (live) setSettled(language);
       },
       () => {
         loadingHighlighter = null;
@@ -97,7 +103,7 @@ function useSourceHighlighting(lines: string[], language: string, enabled: boole
     return () => {
       live = false;
     };
-  }, [withinBudget, highlight]);
+  }, [withinBudget, highlight, language]);
 
   return useMemo(() => {
     if (!withinBudget || !highlight) return [];

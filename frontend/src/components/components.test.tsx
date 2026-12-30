@@ -11566,7 +11566,7 @@ describe('Preact-owned chat surfaces', () => {
 
       rerender(<Markdown value={closed} />);
       await act(async () => {
-        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(0);
       });
       expect(container.querySelector('pre')).toBe(pre);
       expect(container.querySelector('pre code')).toBe(code);
@@ -11592,7 +11592,7 @@ describe('Preact-owned chat surfaces', () => {
       const code = container.querySelector('pre code');
       expect(pre).not.toBeNull();
       await act(async () => {
-        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(0);
       });
       expect(code).toHaveAttribute('data-highlighted', 'yes');
 

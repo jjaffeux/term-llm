@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { decorateRichContent, needsHighlight, renderMarkdown } from './markdown';
-import { highlight, highlightDiffLine } from './rich-highlight';
+import { highlight, highlightDiffLine, loadLanguage } from './rich-highlight';
+
+// Before any test loads another grammar.
+const bundled = highlight.listLanguages();
 
 function renderFence(source: string, language = ''): HTMLDivElement {
   const root = document.createElement('div');
@@ -48,7 +51,12 @@ describe('fenced code highlighting', () => {
     ['cs', 'csharp', 'public class Example {}'],
     ['html', 'xml', '<p>Hello</p>'],
     ['toml', 'ini', '[section]\nenabled = true'],
+    ['C++', 'cpp', 'class Example : public Base {};'],
+    ['c#', 'csharp', 'public class Example {}'],
+    ['tf', 'terraform', 'resource "a" "b" {}'],
   ])('renders %s labels using the %s grammar', async (alias, language, source) => {
+    await loadLanguage(alias);
+    expect(highlight.getLanguage(alias)).toBeTruthy();
     expect(highlight.getLanguage(alias)).toBe(highlight.getLanguage(language));
     expect(highlight.listLanguages()).not.toContain(alias);
     expect(highlightDiffLine(source, alias)).toBe(highlightDiffLine(source, language));
@@ -110,16 +118,34 @@ describe('fenced code highlighting', () => {
     expect(needsHighlight(root)).toBe(false);
   });
 
-  it('preserves unknown-language fences without highlighting', async () => {
-    const source = 'const value = "<tag>";';
-    const root = renderFence(source, 'unknown-fence');
-    const before = root.querySelector('code')!.innerHTML;
-    await decorateRichContent(root, '');
-    const block = root.querySelector('code')!;
-    expect(block.innerHTML).toBe(before);
-    expect(block).not.toHaveClass('hljs');
-    expect(block.dataset.highlighted).toBe('yes');
+  it('bundles every grammar that a bundled grammar embeds', () => {
+    const embedded = new Set<string>();
+    const seen = new Set<unknown>();
+    const visit = (value: unknown) => {
+      if (!value || typeof value !== 'object' || seen.has(value)) return;
+      seen.add(value);
+      const { subLanguage } = value as { subLanguage?: string | string[] };
+      for (const name of [subLanguage || []].flat()) embedded.add(name);
+      Object.values(value).forEach(visit);
+    };
+    for (const name of bundled) visit(highlight.getLanguage(name));
+    expect(embedded).toContain('css');
+    expect([...embedded].filter((name) => !bundled.includes(name))).toEqual([]);
   });
+
+  it.each(['unknown-fence', 'constructor', '__proto__'])(
+    'leaves %s fences plain',
+    async (label) => {
+      const source = 'const value = "<tag>";';
+      const root = renderFence(source, label);
+      const before = root.querySelector('code')!.innerHTML;
+      await decorateRichContent(root, '');
+      const block = root.querySelector('code')!;
+      expect(block.innerHTML).toBe(before);
+      expect(block).not.toHaveClass('hljs');
+      expect(block.dataset.highlighted).toBe('yes');
+    },
+  );
 
   it('does not redecorate already-highlighted code', async () => {
     const root = renderFence('const value = 1;', 'javascript');

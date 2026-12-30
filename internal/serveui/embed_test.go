@@ -22,7 +22,7 @@ func TestGeneratedBundleAssets(t *testing.T) {
 	for _, name := range []string{
 		"dist/app.js", "dist/app.css", "dist/hub.js", "dist/hub.css", "dist/proxy.js", "dist/proxy.css", "dist/chunks/vendor.js",
 		"dist/chunks/rich-highlight.js", "dist/chunks/rich-katex.js",
-		"dist/chunks/highlight.js", "dist/chunks/katex.js", "dist/chunks/katex.css", "dist/chunks/mcp-operations.js",
+		"dist/chunks/highlight.js", "dist/chunks/highlight-cpp.js", "dist/chunks/highlight-terraform.js", "dist/chunks/katex.js", "dist/chunks/katex.css", "dist/chunks/mcp-operations.js",
 		"dist/chunks/MarkdownFilePreview.js", "dist/chunks/markdown-preview-store.js",
 		"dist/chunks/ShellOverlay.js", "dist/chunks/markdown-document.js", "dist/chunks/file-text.js",
 		"dist/assets/MarkdownFilePreview.css", "dist/assets/ShellOverlay.css", "dist/assets/ghostty-vt.wasm",
@@ -297,6 +297,11 @@ func TestProductionBundleSizeBudgets(t *testing.T) {
 		// measured 344.65/53.17 kB.
 		"dist/chunks/emoji-search.js": {raw: 345_000, gzip: 53_400},
 		"dist/chunks/Panels.js":       {raw: 32_000, gzip: 11_000},
+		// Every chat with labelled code loads these two, against a 250 ms deadline
+		// for coloring it. Core and 18 common languages measure 85.58/27.91 kB (all
+		// 76 were 302.19/99.34 kB); any other language is its own small chunk.
+		"dist/chunks/highlight.js":      {raw: 86_500, gzip: 28_000},
+		"dist/chunks/rich-highlight.js": {raw: 7_900, gzip: 2_400},
 		// Draft image metadata and narrow viewer controls: 10.50/4.37 kB JS,
 		// 6.72/1.97 kB CSS. Both remain lazy until a preview is opened.
 		"dist/chunks/Lightbox.js":       {raw: 10_800, gzip: 4_500},

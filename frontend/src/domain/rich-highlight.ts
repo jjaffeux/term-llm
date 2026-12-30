@@ -1,6 +1,6 @@
 import '../styles/features/syntax-highlight.css';
+import type { LanguageFn } from 'highlight.js';
 import highlight from 'highlight.js/lib/core';
-import { definer as terraform } from '@taga3s/highlightjs-terraform';
 import javascript from 'highlight.js/lib/languages/javascript';
 import typescript from 'highlight.js/lib/languages/typescript';
 import json from 'highlight.js/lib/languages/json';
@@ -13,70 +13,16 @@ import ruby from 'highlight.js/lib/languages/ruby';
 import rust from 'highlight.js/lib/languages/rust';
 import yaml from 'highlight.js/lib/languages/yaml';
 import markdown from 'highlight.js/lib/languages/markdown';
-import cpp from 'highlight.js/lib/languages/cpp';
-import c from 'highlight.js/lib/languages/c';
-import csharp from 'highlight.js/lib/languages/csharp';
 import css from 'highlight.js/lib/languages/css';
-import java from 'highlight.js/lib/languages/java';
-import kotlin from 'highlight.js/lib/languages/kotlin';
-import php from 'highlight.js/lib/languages/php';
 import sql from 'highlight.js/lib/languages/sql';
-import swift from 'highlight.js/lib/languages/swift';
-import scss from 'highlight.js/lib/languages/scss';
-import less from 'highlight.js/lib/languages/less';
 import dockerfile from 'highlight.js/lib/languages/dockerfile';
-import makefile from 'highlight.js/lib/languages/makefile';
-import lua from 'highlight.js/lib/languages/lua';
-import powershell from 'highlight.js/lib/languages/powershell';
 import ini from 'highlight.js/lib/languages/ini';
-import properties from 'highlight.js/lib/languages/properties';
 import graphql from 'highlight.js/lib/languages/graphql';
-import protobuf from 'highlight.js/lib/languages/protobuf';
-import dart from 'highlight.js/lib/languages/dart';
-import scala from 'highlight.js/lib/languages/scala';
-import r from 'highlight.js/lib/languages/r';
-import elixir from 'highlight.js/lib/languages/elixir';
-import erlang from 'highlight.js/lib/languages/erlang';
-import haskell from 'highlight.js/lib/languages/haskell';
-import objectivec from 'highlight.js/lib/languages/objectivec';
-import cmake from 'highlight.js/lib/languages/cmake';
-import nix from 'highlight.js/lib/languages/nix';
-import nginx from 'highlight.js/lib/languages/nginx';
-import apache from 'highlight.js/lib/languages/apache';
-import perl from 'highlight.js/lib/languages/perl';
-import clojure from 'highlight.js/lib/languages/clojure';
-import fsharp from 'highlight.js/lib/languages/fsharp';
-import ocaml from 'highlight.js/lib/languages/ocaml';
-import julia from 'highlight.js/lib/languages/julia';
-import matlab from 'highlight.js/lib/languages/matlab';
-import fortran from 'highlight.js/lib/languages/fortran';
-import groovy from 'highlight.js/lib/languages/groovy';
-import gradle from 'highlight.js/lib/languages/gradle';
-import latex from 'highlight.js/lib/languages/latex';
-import handlebars from 'highlight.js/lib/languages/handlebars';
-import django from 'highlight.js/lib/languages/django';
-import twig from 'highlight.js/lib/languages/twig';
-import erb from 'highlight.js/lib/languages/erb';
-import wasm from 'highlight.js/lib/languages/wasm';
-import x86asm from 'highlight.js/lib/languages/x86asm';
-import armasm from 'highlight.js/lib/languages/armasm';
-import verilog from 'highlight.js/lib/languages/verilog';
-import vhdl from 'highlight.js/lib/languages/vhdl';
-import glsl from 'highlight.js/lib/languages/glsl';
-import awk from 'highlight.js/lib/languages/awk';
-import tcl from 'highlight.js/lib/languages/tcl';
-import vim from 'highlight.js/lib/languages/vim';
-import scheme from 'highlight.js/lib/languages/scheme';
-import lisp from 'highlight.js/lib/languages/lisp';
-import prolog from 'highlight.js/lib/languages/prolog';
-import elm from 'highlight.js/lib/languages/elm';
-import crystal from 'highlight.js/lib/languages/crystal';
-import nim from 'highlight.js/lib/languages/nim';
-import ada from 'highlight.js/lib/languages/ada';
-import vbnet from 'highlight.js/lib/languages/vbnet';
-import coffeescript from 'highlight.js/lib/languages/coffeescript';
 import diff from 'highlight.js/lib/languages/diff';
 
+// These languages ship with the highlighter: they cover most chat code, and
+// every grammar embedded by another one here (CSS and GraphQL in JavaScript,
+// Ruby in YAML) must be present for it to render the same way each time.
 highlight.registerLanguage('javascript', javascript);
 highlight.registerAliases('js', { languageName: 'javascript' });
 highlight.registerLanguage('typescript', typescript);
@@ -100,71 +46,122 @@ highlight.registerLanguage('yaml', yaml);
 highlight.registerAliases('yml', { languageName: 'yaml' });
 highlight.registerLanguage('markdown', markdown);
 highlight.registerAliases('md', { languageName: 'markdown' });
-highlight.registerLanguage('cpp', cpp);
-highlight.registerLanguage('c', c);
-highlight.registerLanguage('csharp', csharp);
-highlight.registerAliases('cs', { languageName: 'csharp' });
 highlight.registerLanguage('css', css);
-highlight.registerLanguage('java', java);
-highlight.registerLanguage('kotlin', kotlin);
-highlight.registerLanguage('php', php);
 highlight.registerLanguage('sql', sql);
-highlight.registerLanguage('swift', swift);
-highlight.registerLanguage('scss', scss);
-highlight.registerLanguage('less', less);
 highlight.registerLanguage('dockerfile', dockerfile);
-highlight.registerLanguage('makefile', makefile);
-highlight.registerLanguage('lua', lua);
-highlight.registerLanguage('powershell', powershell);
 highlight.registerLanguage('ini', ini);
-highlight.registerLanguage('properties', properties);
 highlight.registerLanguage('graphql', graphql);
-highlight.registerLanguage('protobuf', protobuf);
-highlight.registerLanguage('dart', dart);
-highlight.registerLanguage('scala', scala);
-highlight.registerLanguage('r', r);
-highlight.registerLanguage('elixir', elixir);
-highlight.registerLanguage('erlang', erlang);
-highlight.registerLanguage('haskell', haskell);
-highlight.registerLanguage('objectivec', objectivec);
-highlight.registerLanguage('cmake', cmake);
-highlight.registerLanguage('nix', nix);
-highlight.registerLanguage('nginx', nginx);
-highlight.registerLanguage('apache', apache);
-highlight.registerLanguage('perl', perl);
-highlight.registerLanguage('clojure', clojure);
-highlight.registerLanguage('fsharp', fsharp);
-highlight.registerLanguage('ocaml', ocaml);
-highlight.registerLanguage('julia', julia);
-highlight.registerLanguage('matlab', matlab);
-highlight.registerLanguage('fortran', fortran);
-highlight.registerLanguage('groovy', groovy);
-highlight.registerLanguage('gradle', gradle);
-highlight.registerLanguage('latex', latex);
-highlight.registerLanguage('handlebars', handlebars);
-highlight.registerLanguage('django', django);
-highlight.registerLanguage('twig', twig);
-highlight.registerLanguage('erb', erb);
-highlight.registerLanguage('wasm', wasm);
-highlight.registerLanguage('x86asm', x86asm);
-highlight.registerLanguage('armasm', armasm);
-highlight.registerLanguage('verilog', verilog);
-highlight.registerLanguage('vhdl', vhdl);
-highlight.registerLanguage('glsl', glsl);
-highlight.registerLanguage('awk', awk);
-highlight.registerLanguage('tcl', tcl);
-highlight.registerLanguage('vim', vim);
-highlight.registerLanguage('scheme', scheme);
-highlight.registerLanguage('lisp', lisp);
-highlight.registerLanguage('prolog', prolog);
-highlight.registerLanguage('terraform', terraform);
-highlight.registerLanguage('elm', elm);
-highlight.registerLanguage('crystal', crystal);
-highlight.registerLanguage('nim', nim);
-highlight.registerLanguage('ada', ada);
-highlight.registerLanguage('vbnet', vbnet);
-highlight.registerLanguage('coffeescript', coffeescript);
 highlight.registerLanguage('diff', diff);
+
+// The default stops at punctuation, reading "c++" and "c#" labels as C.
+highlight.configure({ languageDetectRe: /\blanguage-(\S+)/i });
+
+interface OnDemandLanguage {
+  name: string;
+  load: () => Promise<{ default: LanguageFn }>;
+  loading?: Promise<void>;
+}
+
+// Every other language is its own small chunk, fetched when code first uses it.
+// Each row lists the language's name, then its aliases: highlight.js only learns
+// a grammar's aliases once that grammar is registered.
+const ON_DEMAND_LANGUAGES: [names: string, load: OnDemandLanguage['load']][] = [
+  ['cpp cc c++ h++ hpp hh hxx cxx', () => import('highlight.js/lib/languages/cpp')],
+  ['c h', () => import('highlight.js/lib/languages/c')],
+  ['csharp cs c#', () => import('highlight.js/lib/languages/csharp')],
+  ['java jsp', () => import('highlight.js/lib/languages/java')],
+  ['kotlin kt kts ktm ktx', () => import('highlight.js/lib/languages/kotlin')],
+  ['php', () => import('highlight.js/lib/languages/php')],
+  ['swift', () => import('highlight.js/lib/languages/swift')],
+  ['scss', () => import('highlight.js/lib/languages/scss')],
+  ['less', () => import('highlight.js/lib/languages/less')],
+  ['makefile mk mak make', () => import('highlight.js/lib/languages/makefile')],
+  ['lua pluto', () => import('highlight.js/lib/languages/lua')],
+  ['powershell pwsh ps ps1', () => import('highlight.js/lib/languages/powershell')],
+  ['properties', () => import('highlight.js/lib/languages/properties')],
+  ['protobuf proto', () => import('highlight.js/lib/languages/protobuf')],
+  ['dart', () => import('highlight.js/lib/languages/dart')],
+  ['scala', () => import('highlight.js/lib/languages/scala')],
+  ['r', () => import('highlight.js/lib/languages/r')],
+  ['elixir ex exs', () => import('highlight.js/lib/languages/elixir')],
+  ['erlang erl', () => import('highlight.js/lib/languages/erlang')],
+  ['haskell hs', () => import('highlight.js/lib/languages/haskell')],
+  [
+    'objectivec mm objc obj-c obj-c++ objective-c++',
+    () => import('highlight.js/lib/languages/objectivec'),
+  ],
+  ['cmake cmake.in', () => import('highlight.js/lib/languages/cmake')],
+  ['nix nixos', () => import('highlight.js/lib/languages/nix')],
+  ['nginx nginxconf', () => import('highlight.js/lib/languages/nginx')],
+  ['apache apacheconf', () => import('highlight.js/lib/languages/apache')],
+  ['perl pl pm', () => import('highlight.js/lib/languages/perl')],
+  ['clojure clj edn', () => import('highlight.js/lib/languages/clojure')],
+  ['fsharp fs f#', () => import('highlight.js/lib/languages/fsharp')],
+  ['ocaml ml', () => import('highlight.js/lib/languages/ocaml')],
+  ['julia', () => import('highlight.js/lib/languages/julia')],
+  ['matlab', () => import('highlight.js/lib/languages/matlab')],
+  ['fortran f90 f95', () => import('highlight.js/lib/languages/fortran')],
+  ['groovy', () => import('highlight.js/lib/languages/groovy')],
+  ['gradle', () => import('highlight.js/lib/languages/gradle')],
+  ['latex tex', () => import('highlight.js/lib/languages/latex')],
+  [
+    'handlebars hbs html.hbs html.handlebars htmlbars',
+    () => import('highlight.js/lib/languages/handlebars'),
+  ],
+  ['django jinja', () => import('highlight.js/lib/languages/django')],
+  ['twig craftcms', () => import('highlight.js/lib/languages/twig')],
+  ['erb', () => import('highlight.js/lib/languages/erb')],
+  ['wasm', () => import('highlight.js/lib/languages/wasm')],
+  ['x86asm', () => import('highlight.js/lib/languages/x86asm')],
+  ['armasm arm', () => import('highlight.js/lib/languages/armasm')],
+  ['verilog v sv svh', () => import('highlight.js/lib/languages/verilog')],
+  ['vhdl', () => import('highlight.js/lib/languages/vhdl')],
+  ['glsl', () => import('highlight.js/lib/languages/glsl')],
+  ['awk', () => import('highlight.js/lib/languages/awk')],
+  ['tcl tk', () => import('highlight.js/lib/languages/tcl')],
+  ['vim', () => import('highlight.js/lib/languages/vim')],
+  ['scheme scm', () => import('highlight.js/lib/languages/scheme')],
+  ['lisp', () => import('highlight.js/lib/languages/lisp')],
+  ['prolog', () => import('highlight.js/lib/languages/prolog')],
+  ['elm', () => import('highlight.js/lib/languages/elm')],
+  ['crystal cr', () => import('highlight.js/lib/languages/crystal')],
+  ['nim', () => import('highlight.js/lib/languages/nim')],
+  ['ada', () => import('highlight.js/lib/languages/ada')],
+  ['vbnet vb', () => import('highlight.js/lib/languages/vbnet')],
+  ['coffeescript coffee cson iced', () => import('highlight.js/lib/languages/coffeescript')],
+  [
+    'terraform tf hcl',
+    () => import('@taga3s/highlightjs-terraform').then(({ definer }) => ({ default: definer })),
+  ],
+];
+
+// A Map, because fence labels are model output: "constructor" is not a language.
+const onDemand = new Map<string, OnDemandLanguage>();
+for (const [names, load] of ON_DEMAND_LANGUAGES) {
+  const [name, ...aliases] = names.split(' ');
+  const language = { name, load };
+  for (const key of [name, ...aliases]) onDemand.set(key, language);
+}
+
+/** Whether highlighting can run now; unknown languages have nothing to wait for. */
+export function languageReady(language: string): boolean {
+  return !onDemand.has(language.toLowerCase()) || Boolean(highlight.getLanguage(language));
+}
+
+/**
+ * Fetches a language's grammar if it isn't registered yet. Never rejects: code
+ * without its grammar stays plain, and the next use tries the download again.
+ */
+export async function loadLanguage(language: string): Promise<void> {
+  if (languageReady(language)) return;
+  const entry = onDemand.get(language.toLowerCase())!;
+  await (entry.loading ||= entry.load().then(
+    (grammar) => highlight.registerLanguage(entry.name, grammar.default),
+    () => {
+      entry.loading = undefined;
+    },
+  ));
+}
 
 const DIFF_LANGUAGE_ALIASES: Record<string, string> = {
   jsx: 'javascript',
@@ -203,10 +200,20 @@ export function highlightLines(source: string, language: string): string[] {
 }
 export { highlight };
 
-export function decorateCode(
+/**
+ * Resolves once every grammar these blocks need has settled, to a function that
+ * applies the highlighting synchronously.
+ */
+export async function prepareCode(
   root: HTMLElement,
   highlightLanguage: (block: HTMLElement) => string,
-): void {
+): Promise<() => void> {
+  const blocks = [...root.querySelectorAll<HTMLElement>('pre code')];
+  await Promise.all(blocks.map((block) => loadLanguage(highlightLanguage(block))));
+  return () => decorateCode(root, highlightLanguage);
+}
+
+function decorateCode(root: HTMLElement, highlightLanguage: (block: HTMLElement) => string): void {
   root.querySelectorAll<HTMLElement>('pre code').forEach((block) => {
     if (block.dataset.highlighted) return;
     const language = highlightLanguage(block);

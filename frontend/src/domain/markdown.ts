@@ -330,12 +330,14 @@ export async function decorateRichContent(
   // to sanitized plain content, rather than leaving the presentation pending.
   const [code, math] = await Promise.all([
     needsHighlight(root)
-      ? (highlightPromise ||= import('./rich-highlight')).catch(() => null)
+      ? (highlightPromise ||= import('./rich-highlight'))
+          .then(({ prepareCode }) => prepareCode(root, highlightLanguage))
+          .catch(() => null)
       : null,
     needsKatex(source) ? (katexPromise ||= import('./rich-katex')).catch(() => null) : null,
   ]);
   if (!current()) return;
-  code?.decorateCode(root, highlightLanguage);
+  code?.();
   math?.decorateMath(root);
 }
 

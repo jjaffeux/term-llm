@@ -45,7 +45,13 @@ export default defineConfig({
       input: resolve(import.meta.dirname, 'src/main.tsx'),
       output: {
         entryFileNames: 'app-[hash].js',
-        chunkFileNames: 'chunks/[name]-[hash].js',
+        chunkFileNames(chunk) {
+          // Grammars are otherwise named after their file: c, r, dist, …
+          const grammar = /highlight\.js\/.*\/languages\/(\w+)|highlightjs-(\w+)/.exec(
+            chunk.facadeModuleId || '',
+          );
+          return `chunks/${grammar ? `highlight-${grammar[1] || grammar[2]}` : '[name]'}-[hash].js`;
+        },
         // Name CSS before Vite creates preload maps and Rollup hashes the graph.
         // No post-hash rewriting: every import and preload retains one identity.
         assetFileNames(asset) {
@@ -109,9 +115,12 @@ export default defineConfig({
             },
             {
               debugName: 'shared-libraries',
-              name(id) {
+              name(id, context) {
                 if (id.includes('/katex/')) return 'katex';
-                if (id.includes('/highlight.js/')) return 'highlight';
+                // Core and common grammars; one only imported on demand keeps
+                // its own chunk (see src/domain/rich-highlight.ts).
+                if (id.includes('/highlight.js/'))
+                  return context.getModuleInfo(id)?.importers.length ? 'highlight' : null;
                 // Keep shared transcript/response code independently cacheable without
                 // anchoring it to a feature (which would make that feature eager).
                 if (

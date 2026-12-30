@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import DOMPurify from 'dompurify';
-import { highlight, highlightDiffLine, highlightLines } from './rich-highlight';
+import {
+  highlight,
+  highlightDiffLine,
+  highlightLines,
+  languageReady,
+  loadLanguage,
+} from './rich-highlight';
 import { decorateRichContent, renderMarkdown, decorateRenderedAssets } from './markdown';
 import { audioMediaHTML } from './audio-media';
 import { publishMarkdown } from './markdown-publication';
@@ -247,8 +253,11 @@ describe('markdown security and streaming', () => {
     expect(lines[2]).toContain('hljs-keyword');
   });
 
-  it('registers the curated high-value language set', () => {
+  it('offers the curated high-value language set', async () => {
     const languages = [
+      'c',
+      'cpp',
+      'csharp',
       'java',
       'kotlin',
       'php',
@@ -310,9 +319,21 @@ describe('markdown security and streaming', () => {
       'coffeescript',
       'diff',
     ];
-    expect(languages).toHaveLength(60);
+    expect(languages).toHaveLength(63);
+    const onDemand = languages.filter((language) => !languageReady(language));
+    expect(onDemand).toHaveLength(58);
+    await Promise.all(languages.map(loadLanguage));
     expect(languages.filter((language) => !highlight.getLanguage(language))).toEqual([]);
     expect(highlight.getLanguage('toml')).toBeTruthy();
+
+    // An alias missing from the on-demand table would never trigger the download,
+    // so it must list every alias the grammar itself declares.
+    for (const name of onDemand) {
+      const { aliases = [], rawDefinition } = highlight.getLanguage(name)!;
+      highlight.unregisterLanguage(name);
+      expect({ name, unlisted: aliases.filter(languageReady) }).toEqual({ name, unlisted: [] });
+      highlight.registerLanguage(name, rawDefinition!);
+    }
   });
 
   it('drains streaming bursts elastically while preserving fractional cadence', () => {

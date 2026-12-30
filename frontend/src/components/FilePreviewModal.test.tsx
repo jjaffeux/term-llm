@@ -68,6 +68,37 @@ describe('file:// link click and FilePreviewModal', () => {
     }
   });
 
+  it('fetches the grammar for a language the highlighter does not bundle', async () => {
+    const store = new AppStore(testConfig);
+    store.activeSessionId.value = 'sess-1';
+    vi.spyOn(store.endpoints, 'sessionFile').mockResolvedValue({
+      kind: 'text',
+      name: 'main.lua',
+      path: '/repo/main.lua',
+      display_path: 'main.lua',
+      language: 'lua',
+      markdown: false,
+      size: 12,
+      line_count: 1,
+      content: 'local x = 1\n',
+    });
+    try {
+      render(
+        <StoreContext.Provider value={store}>
+          <Markdown value="Inspect [main.lua](file:///repo/main.lua)." />
+          <Modals />
+        </StoreContext.Provider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /main\.lua/i }));
+      const dialog = await screen.findByRole('dialog', { name: 'main.lua' });
+      await waitFor(() =>
+        expect(dialog.querySelector('.file-preview-code .hljs-keyword')).toHaveTextContent('local'),
+      );
+    } finally {
+      store.dispose();
+    }
+  });
+
   it('defaults Markdown files to Rendered view without a line anchor and Source view with one', async () => {
     const store = new AppStore(testConfig);
     store.activeSessionId.value = 'sess-1';
