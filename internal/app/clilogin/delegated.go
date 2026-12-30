@@ -24,43 +24,61 @@ type delegatedAttempt struct {
 	UserCode  string `json:"userCode"`
 }
 
-func delegated(request context.Context, cmd *exec.Cmd) (*Login, error) {
+func connect(ctx context.Context, cmd *exec.Cmd) (client *acp.Client, stop func(), err error) {
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	process, err := startProcess(cmd)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	stop := func() {
+	stop = func() {
 		_ = process.Close()
 		_ = process.Wait()
 	}
-	client := acp.NewClient(acp.NewConnection(stdout, stdin, ignoreAgent{}, acp.Options{}))
+	client = acp.NewClient(acp.NewConnection(stdout, stdin, ignoreAgent{}, acp.Options{}))
+	if _, err := client.Initialize(ctx, acp.InitializeRequest{
+		ProtocolVersion:    acp.ProtocolVersion1,
+		ClientCapabilities: acp.ClientCapabilities{Meta: json.RawMessage(`{"` + delegatedMethod + `":true}`)},
+	}); err != nil {
+		stop()
+		return nil, nil, fmt.Errorf("initialize %s: %w", cmd.Path, err)
+	}
+	return client, stop, nil
+}
+
+func delegatedLogout(ctx context.Context, cmd *exec.Cmd) error {
+	client, stop, err := connect(ctx, cmd)
+	if err != nil {
+		return err
+	}
+	defer stop()
+	return client.Logout(ctx)
+}
+
+func delegated(request context.Context, cmd *exec.Cmd) (*Login, error) {
+	client, stop, err := connect(request, cmd)
+	if err != nil {
+		return nil, err
+	}
 	attempt, err := requestDelegated(request, client)
 	if err != nil {
 		stop()
 		return nil, err
 	}
-	return &Login{URL: attempt.SignInURL, Code: attempt.UserCode, Wait: func(ctx context.Context) error {
+	return &Login{URL: attempt.SignInURL, Code: attempt.UserCode, Wait: func(ctx context.Context) (string, error) {
 		defer stop()
 		_, err := authenticate(ctx, client, delegatedStep{Action: "complete", AttemptID: attempt.AttemptID})
-		return err
+		return "", err
 	}}, nil
 }
 
 func requestDelegated(ctx context.Context, client *acp.Client) (delegatedAttempt, error) {
-	if _, err := client.Initialize(ctx, acp.InitializeRequest{
-		ProtocolVersion:    acp.ProtocolVersion1,
-		ClientCapabilities: acp.ClientCapabilities{Meta: json.RawMessage(`{"` + delegatedMethod + `":true}`)},
-	}); err != nil {
-		return delegatedAttempt{}, fmt.Errorf("initialize login: %w", err)
-	}
 	attempt, err := authenticate(ctx, client, delegatedStep{Action: "start"})
 	if err != nil {
 		return delegatedAttempt{}, err

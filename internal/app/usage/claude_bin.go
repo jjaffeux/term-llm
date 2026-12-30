@@ -131,7 +131,7 @@ func loadClaudeBinUsage(parent context.Context) (json.RawMessage, claudeBinUsage
 	if err != nil {
 		return nil, claudeBinUsageAccount{}, err
 	}
-	return loadClaudeBinUsageWithConnection(parent, connection, proxied)
+	return loadClaudeBinUsageWithConnection(parent, connection, proxied, "")
 }
 
 func loadClaudeBinUsageWithConfig(parent context.Context, cfg *config.Config, providerName string) (json.RawMessage, claudeBinUsageAccount, error) {
@@ -139,10 +139,14 @@ func loadClaudeBinUsageWithConfig(parent context.Context, cfg *config.Config, pr
 	if err != nil {
 		return nil, claudeBinUsageAccount{}, err
 	}
-	return loadClaudeBinUsageWithConnection(parent, connection, proxied)
+	var token string
+	if cfg != nil {
+		token = cfg.Providers[providerName].Env[config.ClaudeTokenEnv]
+	}
+	return loadClaudeBinUsageWithConnection(parent, connection, proxied, token)
 }
 
-func loadClaudeBinUsageWithConnection(parent context.Context, connection proxyrun.Connection, proxied bool) (json.RawMessage, claudeBinUsageAccount, error) {
+func loadClaudeBinUsageWithConnection(parent context.Context, connection proxyrun.Connection, proxied bool, token string) (json.RawMessage, claudeBinUsageAccount, error) {
 	binary, err := exec.LookPath("claude")
 	if err != nil {
 		return nil, claudeBinUsageAccount{}, errors.New("claude-bin usage requires the Claude Code CLI in PATH")
@@ -158,6 +162,9 @@ func loadClaudeBinUsageWithConnection(parent context.Context, connection proxyru
 	}
 	// ANTHROPIC_API_KEY would force API-key auth instead of the subscription login.
 	env := withoutEnvironmentVariable(os.Environ(), "ANTHROPIC_API_KEY")
+	if token != "" {
+		env = append(withoutEnvironmentVariable(env, config.ClaudeTokenEnv), config.ClaudeTokenEnv+"="+token)
+	}
 	raw, err := fetchClaudeBinUsage(ctx, binary, env)
 	return raw, claudeBinUsageAccount{env: env}, err
 }

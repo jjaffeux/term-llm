@@ -1,6 +1,7 @@
 package providerusage
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -158,6 +159,10 @@ func FetchWithBaseURL(ctx context.Context, provider, apiKey, baseURL string) (*R
 // FetchWithEndpoint carries endpoint-scoped extras to same-root usage calls.
 // The separately authenticated ChatGPT account service never gets those extras.
 func FetchWithEndpoint(ctx context.Context, provider, apiKey string, endpoint providerhttp.Endpoint) (*Report, error) {
+	return FetchForAccount(ctx, provider, apiKey, "", endpoint)
+}
+
+func FetchForAccount(ctx context.Context, provider, apiKey, account string, endpoint providerhttp.Endpoint) (*Report, error) {
 	baseURL := strings.TrimRight(strings.TrimSpace(endpoint.BaseURL), "/")
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	headers, err := providerhttp.NormalizeHeaders(endpoint.Headers, providerspec.ManagedHeaders(providerspec.Type(provider))...)
@@ -166,9 +171,9 @@ func FetchWithEndpoint(ctx context.Context, provider, apiKey string, endpoint pr
 	}
 	switch provider {
 	case "chatgpt":
-		return fetchChatGPTProviderUsageWithRoot(ctx, baseURL)
+		return fetchChatGPTProviderUsageWithRoot(ctx, account, baseURL)
 	case "grok":
-		return fetchGrokProviderUsage(ctx, baseURL, headers)
+		return fetchGrokProviderUsage(ctx, account, baseURL, headers)
 	case "opencode-go":
 		if strings.TrimSpace(apiKey) == "" {
 			apiKey = os.Getenv("OPENCODE_API_KEY")
@@ -179,7 +184,7 @@ func FetchWithEndpoint(ctx context.Context, provider, apiKey string, endpoint pr
 	}
 }
 
-func fetchChatGPTProviderUsageWithRoot(ctx context.Context, apiRoot string) (*Report, error) {
+func fetchChatGPTProviderUsageWithRoot(ctx context.Context, account, apiRoot string) (*Report, error) {
 	var base string
 	if b, ok := proxyclient.Lookup(apiRoot); ok && b.Kind == "chatgpt" {
 		// The sibling belongs to the selected provider, not necessarily the
@@ -196,7 +201,7 @@ func fetchChatGPTProviderUsageWithRoot(ctx context.Context, apiRoot string) (*Re
 			return nil, err
 		}
 	}
-	creds, err := credentials.GetChatGPTCredentialsForEndpoint(base)
+	creds, err := credentials.GetChatGPTAccountForEndpoint(account, base)
 	if err != nil {
 		return nil, fmt.Errorf("load ChatGPT credentials: %w (run 'term-llm auth login chatgpt')", err)
 	}
@@ -242,8 +247,8 @@ func fetchChatGPTProviderUsageWithRoot(ctx context.Context, apiRoot string) (*Re
 	return normalizeChatGPTProviderUsage(decoded), nil
 }
 
-func fetchGrokProviderUsage(ctx context.Context, baseURL string, headers map[string]string) (*Report, error) {
-	creds, err := credentials.GetGrokCredentialsForEndpoint(baseURL)
+func fetchGrokProviderUsage(ctx context.Context, account, baseURL string, headers map[string]string) (*Report, error) {
+	creds, err := credentials.GetGrokAccountForEndpoint(account, baseURL)
 	if err != nil {
 		return nil, fmt.Errorf("load Grok credentials: %w (run 'term-llm auth login grok')", err)
 	}
@@ -677,11 +682,7 @@ func positiveCreditBalance(balance string) bool {
 }
 
 func formatProviderUsageWindow(b *strings.Builder, window *Window, now time.Time, opts FormatOptions) {
-	label := strings.TrimSpace(window.Label)
-	if label == "" {
-		label = formatUsageWindowDuration(window.DurationMinutes)
-	}
-	fmt.Fprintf(b, "\n  %s", label)
+	fmt.Fprintf(b, "\n  %s", window.Name())
 	usedPercent := min(100, max(0, window.UsedPercent))
 	elapsedFraction, projected, hasProjection := providerUsageProjection(window, now)
 	barWidth := providerUsageBarWidth(opts)
@@ -716,6 +717,10 @@ func formatProviderUsageWindow(b *strings.Builder, window *Window, now time.Time
 			b.WriteString("\n  ▲ Limit likely before reset at current pace")
 		}
 	}
+}
+
+func (w *Window) Name() string {
+	return cmp.Or(strings.TrimSpace(w.Label), formatUsageWindowDuration(w.DurationMinutes))
 }
 
 func providerUsageProjection(window *Window, now time.Time) (elapsedFraction, projected float64, ok bool) {

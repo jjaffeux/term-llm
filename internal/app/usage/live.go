@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/term-llm/term-llm/internal/config"
+	"github.com/term-llm/term-llm/internal/llm/providers/clibin"
 	"github.com/term-llm/term-llm/internal/llm/providerusage"
 )
 
@@ -33,7 +34,8 @@ func LiveReportWithConfig(ctx context.Context, cfg *config.Config, provider stri
 		case config.ProviderTypeClaudeBin, config.ProviderTypeCursorBin:
 			// Direct quota fetchers use the default CLI account, not the
 			// per-provider environment used by inference.
-			if pc := cfg.GetProviderConfig(providerKey); pc != nil && strings.TrimSpace(pc.ProxyBinding) == "" && len(pc.Env) > 0 {
+			if pc := cfg.GetProviderConfig(providerKey); pc != nil && strings.TrimSpace(pc.ProxyBinding) == "" && len(pc.Env) > 0 &&
+				(providerType != config.ProviderTypeClaudeBin || !clibin.OnlyClaudeToken(pc.Env)) {
 				return nil, fmt.Errorf("live usage for provider %q does not support per-provider CLI environment", providerKey)
 			}
 		}

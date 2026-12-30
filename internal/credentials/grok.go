@@ -30,6 +30,7 @@ type GrokOAuthClient interface {
 }
 
 type GrokCredentials struct {
+	Account      string `json:"-"`
 	delegated    bool
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
@@ -41,17 +42,19 @@ func (c *GrokCredentials) IsExpired() bool {
 	return c == nil || time.Now().Unix() >= c.ExpiresAt-int64(grokRefreshSkew/time.Second)
 }
 
-func getGrokCredentialsPath() (string, error) {
-	return credentialPath(grokCredentialsFile)
+func getGrokCredentialsPath(account string) (string, error) {
+	return credentialPath(grokCredentialsFile, account)
 }
 
 // GrokCredentialsPath returns where Grok OAuth credentials are stored.
 func GrokCredentialsPath() (string, error) {
-	return getGrokCredentialsPath()
+	return getGrokCredentialsPath("")
 }
 
-func GetGrokCredentials() (*GrokCredentials, error) {
-	path, err := getGrokCredentialsPath()
+func GetGrokCredentials() (*GrokCredentials, error) { return GetGrokAccount("") }
+
+func GetGrokAccount(account string) (*GrokCredentials, error) {
+	path, err := getGrokCredentialsPath(account)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +62,11 @@ func GetGrokCredentials() (*GrokCredentials, error) {
 	if os.IsNotExist(err) {
 		return nil, errors.New("Grok credentials not found; run 'term-llm auth login grok'")
 	}
-	return creds, err
+	if err != nil {
+		return nil, err
+	}
+	creds.Account = account
+	return creds, nil
 }
 
 func readGrokCredentials(path string) (*GrokCredentials, error) {
@@ -115,7 +122,7 @@ func SaveGrokCredentials(creds *GrokCredentials) error {
 	if err := validateGrokCredentials(creds); err != nil {
 		return err
 	}
-	return withGrokCredentialsLock(func(path string) error {
+	return withGrokCredentialsLock(creds.Account, func(path string) error {
 		return saveGrokCredentials(path, creds)
 	})
 }
@@ -131,12 +138,14 @@ func saveGrokCredentials(path string, creds *GrokCredentials) error {
 	return nil
 }
 
-func ClearGrokCredentials() error {
-	return withGrokCredentialsLock(func(path string) error { return removeGrokCredentials(path) })
+func ClearGrokCredentials() error { return ClearGrokAccount("") }
+
+func ClearGrokAccount(account string) error {
+	return withGrokCredentialsLock(account, func(path string) error { return removeGrokCredentials(path) })
 }
 
-func ClearGrokCredentialsIfRefreshToken(refreshToken string) error {
-	path, err := getGrokCredentialsPath()
+func ClearGrokAccountIfRefreshToken(account, refreshToken string) error {
+	path, err := getGrokCredentialsPath(account)
 	if err != nil {
 		return err
 	}
@@ -177,7 +186,9 @@ func RefreshGrokCredentialsWithClient(ctx context.Context, creds *GrokCredential
 		return errors.New("missing Grok OAuth client")
 	}
 
-	path, err := getGrokCredentialsPath()
+	account := creds.Account
+	defer func() { creds.Account = account }()
+	path, err := getGrokCredentialsPath(account)
 	if err != nil {
 		return err
 	}
@@ -348,8 +359,8 @@ func reconcileGrokRefreshFailure(path string, creds, base *GrokCredentials, reje
 	})
 }
 
-func withGrokCredentialsLock(fn func(path string) error) error {
-	path, err := getGrokCredentialsPath()
+func withGrokCredentialsLock(account string, fn func(path string) error) error {
+	path, err := getGrokCredentialsPath(account)
 	if err != nil {
 		return err
 	}
@@ -377,8 +388,10 @@ func withGrokCredentialsLockAtPath(path string, fn func(string) error) (err erro
 	return fn(path)
 }
 
-func GrokCredentialsExist() bool {
-	path, err := getGrokCredentialsPath()
+func GrokCredentialsExist() bool { return GrokAccountExists("") }
+
+func GrokAccountExists(account string) bool {
+	path, err := getGrokCredentialsPath(account)
 	if err != nil {
 		return false
 	}

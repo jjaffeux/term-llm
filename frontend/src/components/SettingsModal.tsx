@@ -1,14 +1,7 @@
-import {
-  AGENT_AUTO_VALUE,
-  agentChoiceFromValue,
-  agentPreferenceValue,
-} from '../domain/agent-choice';
 import '../styles/features/settings.css';
 import { useEffect, useState } from 'preact/hooks';
 import { useStore } from '../app/context';
 import { errorMessage } from '../domain/text';
-import { agentPickerCommon, buildAgentMenu } from '../domain/agent-selection';
-import { SettingsSelect } from './FormFields';
 import { lazyComponent } from './lazyComponent';
 import { Overlay } from './Overlay';
 import { ProviderSettings } from './ProviderSettings';
@@ -46,11 +39,6 @@ const LazyLinkedDevicesSettings = lazyComponent(
 
 const settingsTabs = [
   {
-    label: 'Model',
-    slug: 'model',
-    description: 'Provider, model, effort and agent used for chats from this browser.',
-  },
-  {
     label: 'Interface',
     slug: 'interface',
     description: 'Sidebar and notification preferences for this browser.',
@@ -87,7 +75,7 @@ const nextTabKeys = new Set(['ArrowRight', 'ArrowDown']);
 
 export function Settings() {
   const store = useStore();
-  const [tab, setTab] = useState('model');
+  const [tab, setTab] = useState(() => store.settingsTab.peek());
   const [extensionsVisited, setExtensionsVisited] = useState(false);
   // Linked devices stays mounted once opened so a pairing in progress (its
   // one-time QR secret and any typed code) survives a trip to another tab.
@@ -96,10 +84,13 @@ export function Settings() {
   const verticalTabs = useMediaQuery('(width >= 720px)');
   const linkedDevicesMode = store.linkedDevicesMode.value;
   useEffect(() => {
+    store.settingsTab.value = 'interface';
+  }, [store]);
+  useEffect(() => {
     if (!linkedDevicesMode) void store.loadWidgetStatus();
   }, [store, linkedDevicesMode]);
   const visibleTabs = linkedDevicesMode
-    ? settingsTabs.filter(({ slug }) => slug === 'model' || slug === 'interface')
+    ? settingsTabs.filter(({ slug }) => slug === 'interface')
     : settingsTabs.filter(
         ({ slug }) =>
           slug !== 'widgets' ||
@@ -117,14 +108,6 @@ export function Settings() {
     if (name === 'linked-devices') setLinkedDevicesVisited(true);
   };
   const [token, setToken] = useState(store.token.value);
-  const [provider, setProvider] = useState(store.selectedProvider.value);
-  const [model, setModel] = useState(store.selectedModel.value);
-  const info = store.runtime.modelFor(provider, model);
-  const [effort, setEffort] = useState(store.selectedEffort.value);
-  const [reasoning, setReasoning] = useState(store.selectedReasoningMode.value);
-  const [agent, setAgent] = useState(() =>
-    agentPreferenceValue(store.selectedAgent.peek(), store.agentAutomatic.peek()),
-  );
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const save = async () => {
@@ -132,11 +115,6 @@ export function Settings() {
     setSaving(true);
     setSaveError('');
     try {
-      store.setPreference('provider', provider);
-      store.setPreference('model', model);
-      store.setPreference('effort', effort);
-      store.setPreference('reasoning', reasoning);
-      store.setAgentChoice(agentChoiceFromValue(agent));
       await store.saveSettings(token);
     } catch (error) {
       setSaveError(errorMessage(error));
@@ -216,102 +194,6 @@ export function Settings() {
           })}
         </div>
         <div class="settings-panels">
-          <div
-            id="settings-model-panel"
-            role="tabpanel"
-            aria-labelledby="settings-model-tab"
-            hidden={activeTab !== 'model'}
-            class="settings-panel settings-panel-model"
-          >
-            <div class="settings-panel-body">
-              <div class="settings-model-fields">
-                <SettingsSelect
-                  id="providerSelect"
-                  label="Provider"
-                  value={provider}
-                  onChange={(event) => {
-                    setProvider(event.currentTarget.value);
-                    setModel('');
-                    void store.loadModels(event.currentTarget.value).catch(() => undefined);
-                  }}
-                >
-                  <option value="">Auto (server default)</option>
-                  {store.providers.value.map((entry) => (
-                    <option value={entry.id} key={entry.id}>
-                      {entry.name}
-                    </option>
-                  ))}
-                </SettingsSelect>
-                <SettingsSelect
-                  id="modelSelect"
-                  label="Model"
-                  value={model}
-                  onChange={(event) => setModel(event.currentTarget.value)}
-                >
-                  <option value="">Auto (server default)</option>
-                  {store.models.value.map((entry) => (
-                    <option value={entry.id} key={entry.id}>
-                      {entry.name || entry.id}
-                    </option>
-                  ))}
-                </SettingsSelect>
-                <SettingsSelect
-                  id="effortSelect"
-                  label="Effort"
-                  value={effort}
-                  onChange={(event) => setEffort(event.currentTarget.value)}
-                >
-                  {['', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].map((value) => (
-                    <option value={value} key={value}>
-                      {value || 'Auto (server default)'}
-                    </option>
-                  ))}
-                </SettingsSelect>
-                {info?.reasoning_modes?.includes('persistent') ? (
-                  <p>
-                    Use <code>/persistent &lt;prompt&gt;</code> instead of fixed effort for one turn
-                    (up to 24h
-                    {info.input_limit ? ` · ${info.input_limit.toLocaleString()} input tokens` : ''}
-                    ).
-                    {info.input_modalities?.includes('audio') && ' Audio attachments supported.'}
-                  </p>
-                ) : (
-                  <SettingsSelect
-                    id="reasoningModeSelect"
-                    label="Reasoning mode"
-                    value={reasoning}
-                    onChange={(event) => setReasoning(event.currentTarget.value)}
-                  >
-                    <option value="standard">Standard</option>
-                    <option value="pro">Pro</option>
-                  </SettingsSelect>
-                )}
-                {store.runtime.agentNames.value.length > 0 && (
-                  <SettingsSelect
-                    id="agentSelect"
-                    label="Agent"
-                    value={agent}
-                    onChange={(event) => setAgent(event.currentTarget.value)}
-                  >
-                    <option value={AGENT_AUTO_VALUE}>
-                      Automatic ({store.automaticAgentLabel.value})
-                    </option>
-                    {buildAgentMenu({
-                      agentNames: store.runtime.agentNames.value,
-                      common: agentPickerCommon(store.config.agentPickerCommon),
-                      projectActive: Boolean(store.activeProjectId.value),
-                      allowProjectChat: store.config.allowProjectChat,
-                    }).options.map((option) => (
-                      <option value={option.value} key={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </SettingsSelect>
-                )}
-              </div>
-            </div>
-            {activeTab === 'model' && saveFooter()}
-          </div>
           <div
             id="settings-interface-panel"
             role="tabpanel"

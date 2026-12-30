@@ -2,26 +2,73 @@ import type { APIClient } from './client';
 
 export interface ProviderSetting {
   id: string;
+  display_name?: string;
+  type: string;
   api_key: boolean;
   configured: boolean;
-  install_url?: string;
   sign_in: boolean;
+  sign_out: boolean;
+  shared_login?: string;
+  removable: boolean;
+  custom: boolean;
   sign_in_url?: string;
   sign_in_code?: string;
   sign_in_reply: boolean;
   error?: string;
 }
 
+export interface ProviderChoice {
+  id: string;
+  type: string;
+  ready: boolean;
+  custom: boolean;
+  api_key: boolean;
+  sign_in: boolean;
+  install_url?: string;
+}
+
+export interface ProviderSettingsStatus {
+  providers: ProviderSetting[];
+  choices: ProviderChoice[];
+}
+
+export interface ProviderLimit {
+  name: string;
+  used_percent: number;
+  detail?: string;
+  resets_at?: number;
+}
+
+export interface ProviderAccount {
+  name?: string;
+  limits: ProviderLimit[];
+}
+
 export type ProviderRequest =
   | { op: 'read' }
-  | { op: 'update'; provider: string; api_key: string }
-  | { op: 'sign_in' | 'cancel_sign_in'; provider: string }
+  | { op: 'add'; type: string; provider: string; api_key?: string; config?: string }
+  | { op: 'edit'; provider: string; name: string; api_key?: string; config?: string }
+  | { op: 'sign_in' | 'cancel_sign_in' | 'remove'; provider: string }
   | { op: 'reply_sign_in'; provider: string; code: string };
 
-export const requestProviderSettings = async (api: APIClient, request: ProviderRequest) =>
-  (
-    await api.post<{ providers: ProviderSetting[] }>('/admin/providers', request, {
-      policy: 'mutation',
-      timeoutMs: request.op === 'sign_in' ? 100_000 : undefined,
-    })
-  ).providers;
+const runsProviderCommand = new Set<ProviderRequest['op']>(['add', 'sign_in', 'remove']);
+
+export const requestProviderSettings = (api: APIClient, request: ProviderRequest) =>
+  api.post<ProviderSettingsStatus>('/admin/providers', request, {
+    policy: 'mutation',
+    timeoutMs: runsProviderCommand.has(request.op) ? 100_000 : undefined,
+  });
+
+export const requestProviderConfig = (api: APIClient, provider: string) =>
+  api.post<{ config: string }>(
+    '/admin/providers',
+    { op: 'read_config', provider },
+    { policy: 'mutation' },
+  );
+
+export const requestProviderAccount = (api: APIClient, provider: string) =>
+  api.post<ProviderAccount>(
+    '/admin/providers',
+    { op: 'read_account', provider },
+    { policy: 'mutation', timeoutMs: 60_000 },
+  );

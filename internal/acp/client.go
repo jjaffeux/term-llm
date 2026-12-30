@@ -23,6 +23,10 @@ func (c *Client) Authenticate(ctx context.Context, request AuthenticateRequest) 
 	return response, err
 }
 
+func (c *Client) Logout(ctx context.Context) error {
+	return c.conn.Call(ctx, "logout", struct{}{}, &struct{}{})
+}
+
 func (c *Client) NewSession(ctx context.Context, request NewSessionRequest) (NewSessionResponse, error) {
 	var response NewSessionResponse
 	err := c.conn.Call(ctx, "session/new", request, &response)

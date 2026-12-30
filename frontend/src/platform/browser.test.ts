@@ -44,12 +44,12 @@ describe('popover positioning', () => {
     });
     document.body.append(trigger, panel);
 
-    positionPopover(trigger, panel, true);
+    positionPopover(trigger, panel);
     expect(panel.style.top).toBe('392px');
     expect(panel.style.left).toBe('8px');
     expect(panel.style.right).toBe(`${window.innerWidth - 400 + 8}px`);
 
-    const stop = observePopoverPosition(trigger, panel, true);
+    const stop = observePopoverPosition(trigger, panel);
     Object.assign(viewport, { height: 300, offsetTop: 120 });
     listeners.get('resize')?.(new Event('resize'));
     expect(panel.style.top).toBe('212px');

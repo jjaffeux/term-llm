@@ -12,7 +12,7 @@ next:
 term-llm runs on your machine; you choose where model inference happens. Start with **one** of the options below. You can add more providers and choose different models for individual agents later.
 
 **Using term-llm for Mac?** The app already manages the local web service.
-Choose a configured provider in the workspace's **Settings → Model**. The
+Choose a configured provider in the workspace's model menu in the message box. The
 Terminal examples below require the [Mac app PATH setup](/getting-started/installation/#macos-app-recommended).
 Exported keys apply to commands launched from that shell, not to an already-running
 app-managed service; see the [credential reference](/reference/providers-and-models/#credentials)

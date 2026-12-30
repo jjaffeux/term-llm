@@ -430,6 +430,7 @@ var specs = []Spec{
 
 var fields = []FieldSpec{
 	{Path: "type"},
+	{Path: "display_name", Description: "name shown in the web UI instead of the provider key; everything else keeps using the key"},
 	{Path: "enabled", Placeholder: true},
 	{Path: "api_key", Sensitive: true},
 	{Path: "management_key", Sensitive: true, Description: "OpenRouter account analytics credential; used only by usage"},
@@ -441,6 +442,7 @@ var fields = []FieldSpec{
 	{Path: "allowed_models", Placeholder: []string{}, Description: "Enforced model allowlist; base models include supported reasoning-effort variants; empty means unrestricted"},
 	{Path: "reasoning"},
 	{Path: "credentials"},
+	{Path: "account", Description: "chatgpt, copilot and grok: name of a separate login, so several accounts can be used side by side; empty uses the shared login"},
 	{Path: "env", Placeholder: map[string]any{}},
 	{Path: "headers", Placeholder: map[string]any{}},
 	{Path: "enable_hooks", Placeholder: false},

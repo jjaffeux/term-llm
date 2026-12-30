@@ -278,9 +278,9 @@ test('MCP, widget and project labels retain ellipsis clipping', async ({ page })
 
 test('composer controls stay aligned and inside the input at every size', async ({ page }) => {
   await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1"><footer class="composer"><div class="composer-inner"><div class="composer-box">
-    <button class="composer-icon-btn attach-btn" aria-label="Add">+</button>
     <textarea class="prompt" rows="1" aria-label="Message"></textarea>
-    <div class="composer-actions"><button class="stop-btn visible">Stop</button><button class="composer-icon-btn voice-btn" aria-label="Record">●</button><button class="send-btn" aria-label="Send">↑</button></div>
+    <button class="composer-icon-btn attach-btn" aria-label="Add">+</button>
+    <div class="composer-actions"><button class="composer-runtime" aria-label="Runtime"><span class="chip-label">a-model-with-a-long-name</span><span class="composer-runtime-effort">high</span></button><button class="stop-btn visible">Stop</button><button class="composer-icon-btn voice-btn" aria-label="Record">●</button><button class="send-btn" aria-label="Send">↑</button></div>
   </div></div></footer>`);
   await page.addStyleTag({ content: css });
   for (const width of [320, 390, 768, 1440]) {
@@ -288,23 +288,22 @@ test('composer controls stay aligned and inside the input at every size', async 
     for (const value of ['Hi', 'A longer\nmessage\nwith lines', 'unbroken'.repeat(80)]) {
       await page.getByRole('textbox', { name: 'Message' }).fill(value);
       const layout = await page.locator('.composer-box').evaluate((element) => {
-        const prompt = element.querySelector('textarea')!;
-        const input = prompt.getBoundingClientRect();
-        const style = getComputedStyle(prompt);
-        const lastLineCenter =
-          input.bottom - parseFloat(style.paddingBottom) - parseFloat(style.lineHeight) / 2;
+        const input = element.querySelector('textarea')!.getBoundingClientRect();
         const box = element.getBoundingClientRect();
-        const controls = [...element.querySelectorAll('button')].map((button) => {
-          const rect = button.getBoundingClientRect();
-          return {
-            label: button.getAttribute('aria-label') || button.textContent,
-            offset: Math.abs(rect.top + rect.height / 2 - lastLineCenter),
-            height: rect.height,
-            width: rect.width,
-            inside: rect.left >= box.left && rect.right <= box.right,
-            clearOfInput: rect.right <= input.left || rect.left >= input.right,
-          };
-        });
+        const send = element.querySelector('.send-btn')!.getBoundingClientRect();
+        const controls = [...element.querySelectorAll('button')]
+          .filter((button) => button.checkVisibility())
+          .map((button) => {
+            const rect = button.getBoundingClientRect();
+            return {
+              label: button.getAttribute('aria-label') || button.textContent,
+              offset: Math.abs(rect.top + rect.height / 2 - send.top - send.height / 2),
+              height: rect.height,
+              width: rect.width,
+              inside: rect.left >= box.left && rect.right <= box.right,
+              clearOfInput: rect.top >= input.bottom - 1 && rect.bottom <= box.bottom,
+            };
+          });
         return {
           inputWidth: input.width,
           touch: matchMedia('(hover: none), (pointer: coarse)').matches,
@@ -315,7 +314,7 @@ test('composer controls stay aligned and inside the input at every size', async 
       const context = `${width}px, ${value.slice(0, 30)}`;
       expect(layout.inputWidth, context).toBeGreaterThan(0);
       expect(layout.overflow, context).toBeLessThanOrEqual(1);
-      const size = width <= 700 || layout.touch ? 44 : 32;
+      const size = width <= 700 || layout.touch ? 44 : 28;
       for (const control of layout.controls) {
         const label = `${context}, ${control.label}`;
         expect(control.offset, label).toBeLessThanOrEqual(1);
@@ -350,10 +349,8 @@ test('linked-device iPhone composer keeps Send right aligned without attachment 
           expectedGap: parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth),
           inputWidth: input.width,
           availableWidth:
-            box.width -
-            send.width -
-            2 * (parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)),
-          inputOverlapsSend: input.right > send.left,
+            box.width - 2 * (parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)),
+          inputOverlapsSend: input.bottom > send.top + 1,
           overflow: document.documentElement.scrollWidth - innerWidth,
         };
       });
@@ -535,8 +532,8 @@ test('composer, Send and side-question glyphs keep their own sizes beside the sh
         display: 'block',
         flexShrink: '0',
       });
-      expect(glyphs[name].width).toBeCloseTo(17.6, 1);
-      expect(glyphs[name].height).toBeCloseTo(17.6, 1);
+      const size = name === 'attach' ? 20 : 18;
+      expect(glyphs[name]).toMatchObject({ width: size, height: size, centerOffset: 0 });
     }
     // A running Send shows only its spinner; Stop shows its square glyph again.
     expect(glyphs.sending.display).toBe('none');
@@ -545,7 +542,7 @@ test('composer, Send and side-question glyphs keep their own sizes beside the sh
     expect(glyphs.shared).toMatchObject({ display: 'block', flexShrink: '0' });
     expect(glyphs.shared.width).toBeCloseTo(16.8, 1);
 
-    const controlSize = touch || width <= 700 ? 44 : 32;
+    const controlSize = touch || width <= 700 ? 44 : 28;
     for (const selector of ['.attach-btn', '.voice-btn', '#idle']) {
       const box = await page.locator(selector).boundingBox();
       expect(box!.width, `${selector} at ${width}px`).toBeCloseTo(controlSize, 0);

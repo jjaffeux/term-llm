@@ -199,16 +199,17 @@
 
 /* A raised surface: lighter than the page, with a hairline ring and a soft shadow. */
 .composer-box {
-  --composer-control-size: 32px;
+  --composer-control-size: 28px;
+  --composer-control-inset: 0px;
 
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: end;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-2xl);
   background: var(--surface);
   box-shadow: var(--shadow-composer);
-  padding: 6px;
+  padding: 8px;
   position: relative;
 }
 
@@ -232,8 +233,8 @@
 }
 
 .slash-command-menu {
-  left: 46px;
-  right: 46px;
+  left: 0;
+  right: 0;
 }
 
 .slash-command-menu[hidden] {
@@ -316,8 +317,18 @@
 .send-btn svg {
   display: block;
   flex: none;
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 18px;
+  height: 18px;
+}
+
+.composer-box .attach-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.composer-icon-btn .context-ring {
+  width: 16px;
+  height: 16px;
 }
 
 .interaction-attention-banner {
@@ -422,7 +433,8 @@
 }
 
 .composer-add-menu {
-  left: 6px;
+  bottom: calc(var(--composer-control-size) + 14px);
+  left: 8px;
   min-width: 190px;
 }
 
@@ -487,7 +499,7 @@
 }
 
 .prompt {
-  grid-column: 2;
+  grid-column: 1 / -1;
   resize: none;
   min-width: 0;
   min-height: 36px;
@@ -495,7 +507,7 @@
   border: none;
   background: transparent;
   color: var(--text);
-  padding: 14px 8px;
+  padding: 8px 8px 10px;
   line-height: 1.5;
   font-size: 1rem;
   overflow-y: auto;
@@ -509,27 +521,87 @@
 }
 
 .composer-actions {
-  grid-column: 3;
-  display: inline-flex;
+  grid-column: 2;
+  justify-self: end;
+  display: flex;
   align-items: center;
   gap: 4px;
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
-/* Center controls on the last line, including after the input grows. The
-   touch size changes without leaving Stop or the microphone off baseline. */
-.attach-btn,
-.composer-actions {
-  margin-bottom: calc((1.5rem + 28px - var(--composer-control-size)) / 2);
+.composer-runtime {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 24rem;
+  height: var(--composer-control-size);
+  padding: 0 0.5rem 2px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.composer-runtime:hover,
+.composer-runtime[aria-expanded='true'],
+.context-meter[aria-expanded='true'] {
+  background: var(--surface-2);
+}
+
+.composer-runtime:focus-visible,
+.context-meter:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.composer-runtime-provider {
+  flex: 0 100 auto;
+  min-width: 0;
+  max-width: 9rem;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+}
+
+.composer-runtime-effort {
+  color: var(--text-muted);
+  text-transform: capitalize;
+}
+
+.speed-bolts {
+  display: inline-flex;
+  flex: none;
+  color: var(--speed-ink, var(--text-muted));
+}
+
+.speed-bolts svg {
+  width: 14px;
+  height: 14px;
+}
+
+.speed-bolts svg + svg {
+  margin-left: -5px;
+}
+
+.speed-bolts:not([data-speed='']) svg {
+  fill: currentcolor;
 }
 
 .stop-btn {
-  border: 1px solid rgb(248 113 113 / 30%);
-  background: rgb(248 113 113 / 8%);
+  flex: none;
+  border: var(--composer-control-inset) solid transparent;
+  background: rgb(248 113 113 / 14%) padding-box;
   color: var(--stop-btn-text);
   border-radius: var(--radius-full);
   height: var(--composer-control-size);
-  padding: 0 14px;
+  padding: 0 12px;
   cursor: pointer;
   display: none;
   font-weight: 600;
@@ -539,7 +611,7 @@
 }
 
 .stop-btn:hover {
-  background: rgb(248 113 113 / 14%);
+  background-color: rgb(248 113 113 / 22%);
 }
 
 .stop-btn.visible {
@@ -549,9 +621,10 @@
 .send-btn {
   width: var(--composer-control-size);
   height: var(--composer-control-size);
-  border: none;
+  padding: 0;
+  border: var(--composer-control-inset) solid transparent;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--accent) padding-box;
   color: var(--btn-accent-text);
   display: inline-flex;
   align-items: center;
@@ -565,11 +638,11 @@
 }
 
 .send-btn:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background-color: var(--accent-hover);
 }
 
 .send-btn:active:not(:disabled) {
-  background: var(--accent-active);
+  background-color: var(--accent-active);
 }
 
 .send-btn.steer {
@@ -682,13 +755,17 @@
 
   .composer-box {
     --composer-control-size: 44px;
+    --composer-control-inset: 6px;
 
-    border-radius: var(--radius-2xl);
     padding: 5px;
   }
 
   .prompt {
-    padding-inline: 6px;
+    padding: 9px 9px 6px;
+  }
+
+  .composer-actions {
+    gap: 0;
   }
 }
 
@@ -697,12 +774,17 @@
 @media (hover: none), (pointer: coarse) {
   .composer-box {
     --composer-control-size: 44px;
+    --composer-control-inset: 6px;
   }
 }
 
 @media (width <= 430px) {
   .composer {
     padding-inline: calc(0.4rem + var(--safe-right)) calc(0.4rem + var(--safe-left));
+  }
+
+  .composer-actions:has(.stop-btn) :is(.context-meter, .composer-runtime) {
+    display: none;
   }
 }
 

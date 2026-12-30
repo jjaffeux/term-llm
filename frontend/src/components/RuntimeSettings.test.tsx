@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/preact';
+import { act, fireEvent, render, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreContext } from '../app/context';
@@ -6,7 +6,7 @@ import { AppStore } from '../stores/app-store';
 import { extensionHost } from '../stores/extension-host';
 import { extensionRuntime } from '../stores/extension-runtime';
 import { testConfig } from '../stores/store-test-fixtures';
-import { Header, RuntimeSettings } from './Header';
+import { RuntimePicker, RuntimeSettings } from './RuntimePicker';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -51,7 +51,7 @@ function setup() {
   store.selectedModel.value = 'gpt-5';
   render(
     <StoreContext.Provider value={store}>
-      <Header />
+      <RuntimePicker />
     </StoreContext.Provider>,
   );
   return store;
@@ -64,8 +64,17 @@ async function openPopover() {
   return { trigger, dialog: dialog as HTMLDialogElement };
 }
 
+function closePopover() {
+  fireEvent(
+    screen.getByRole('dialog', { name: 'Runtime settings' }),
+    new Event('cancel', { cancelable: true }),
+  );
+}
+
+const nativeMenu = () => screen.queryByRole('radiogroup', { name: 'Model' });
+
 describe('RuntimeSettings extension picker slot', () => {
-  it('replaces provider through speed while retaining header, close, focus, and MCP row', async () => {
+  it('replaces the native menu and keeps focus and dismissal', async () => {
     const s = setup();
     const ui = extensionHost(s, 'picker-a');
     expect(() => ui.runtime.registerPicker(null as never)).toThrow(TypeError);
@@ -81,19 +90,12 @@ describe('RuntimeSettings extension picker slot', () => {
 
     const { trigger, dialog } = await openPopover();
 
-    // Custom slot is mounted; native provider/model/effort selects are replaced.
     expect(screen.getByRole('button', { name: 'Fast Preset' })).toBeVisible();
-    expect(screen.queryByRole('combobox', { name: 'Provider' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Runtime model' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Reasoning effort' })).not.toBeInTheDocument();
+    expect(nativeMenu()).not.toBeInTheDocument();
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    expect(dialog.querySelector('.runtime-panel')).toHaveFocus();
 
-    // Host retains header title, close button (with opening focus), and MCP row.
-    expect(dialog.querySelector('.runtime-popover-title')).toHaveTextContent('Runtime');
-    const closeBtn = screen.getByRole('button', { name: 'Close runtime settings' });
-    expect(closeBtn).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Manage MCP servers' })).toBeVisible();
-
-    await userEvent.click(closeBtn);
+    closePopover();
     expect(disposeRender).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog', { name: 'Runtime settings' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
@@ -107,9 +109,9 @@ describe('RuntimeSettings extension picker slot', () => {
 
     // Unloaded extension is ignored -> native controls render.
     await openPopover();
-    expect(screen.getByRole('combobox', { name: 'Provider' })).toBeVisible();
+    expect(nativeMenu()).toBeVisible();
     expect(screen.queryByText('Unloaded picker')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Close runtime settings' }));
+    closePopover();
 
     // Ready extension renders, then safe mode turns on while open -> falls back to native.
     const cleanup = vi.fn();
@@ -125,7 +127,7 @@ describe('RuntimeSettings extension picker slot', () => {
     });
     expect(cleanup).toHaveBeenCalledOnce();
     expect(screen.queryByText('Ready picker')).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Provider' })).toBeVisible();
+    expect(nativeMenu()).toBeVisible();
     expect(dialog).toBeInTheDocument();
   });
 
@@ -161,14 +163,14 @@ describe('RuntimeSettings extension picker slot', () => {
     act(() => {
       disposeB();
     });
-    expect(screen.getByRole('combobox', { name: 'Provider' })).toBeVisible();
+    expect(nativeMenu()).toBeVisible();
     expect(extensionRuntime.errors.value).toContain('picker-b: Error: cleanup boom');
-    await userEvent.click(screen.getByRole('button', { name: 'Close runtime settings' }));
+    closePopover();
 
     // Next open picks up Picker C (last registration at open).
     await openPopover();
     expect(screen.getByText('Picker C')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Close runtime settings' }));
+    closePopover();
     disposeC();
 
     // Empty synchronous render cleans up and falls back to native.
@@ -176,8 +178,8 @@ describe('RuntimeSettings extension picker slot', () => {
     const disposeEmpty = uiA.runtime.registerPicker(() => emptyCleanup);
     await openPopover();
     expect(emptyCleanup).toHaveBeenCalledOnce();
-    expect(screen.getByRole('combobox', { name: 'Provider' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Close runtime settings' }));
+    expect(nativeMenu()).toBeVisible();
+    closePopover();
     disposeEmpty();
 
     // Synchronous throw clears partial DOM, reports error, and falls back to native.
@@ -187,9 +189,9 @@ describe('RuntimeSettings extension picker slot', () => {
     });
     await openPopover();
     expect(screen.queryByText('Half drawn')).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Provider' })).toBeVisible();
+    expect(nativeMenu()).toBeVisible();
     expect(extensionRuntime.errors.value).toContain('picker-a: Error: render boom');
-    await userEvent.click(screen.getByRole('button', { name: 'Close runtime settings' }));
+    closePopover();
     disposeThrow();
 
     // Synchronous showDefault() cleans up and falls back to native immediately.
@@ -202,8 +204,8 @@ describe('RuntimeSettings extension picker slot', () => {
     await openPopover();
     expect(syncDefaultCleanup).toHaveBeenCalledOnce();
     expect(screen.queryByText('Ignored')).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Provider' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Close runtime settings' }));
+    expect(nativeMenu()).toBeVisible();
+    closePopover();
     disposeSyncDefault();
   });
 
@@ -237,9 +239,9 @@ describe('RuntimeSettings extension picker slot', () => {
     const { dialog } = await openPopover();
     await userEvent.click(screen.getByRole('button', { name: 'Full picker' }));
     expect(cleanup).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('combobox', { name: 'Provider' })).toBeVisible();
+    expect(nativeMenu()).toBeVisible();
     expect(dialog.contains(document.activeElement)).toBe(true);
-    await userEvent.click(screen.getByRole('button', { name: 'Close runtime settings' }));
+    closePopover();
 
     // Reopening mounts the custom picker again.
     await openPopover();
@@ -247,7 +249,7 @@ describe('RuntimeSettings extension picker slot', () => {
     expect(pendingSet).toBeDefined();
 
     // Closing the popover before discovery resolves must not cancel the initiated set().
-    await userEvent.click(screen.getByRole('button', { name: 'Close runtime settings' }));
+    closePopover();
     expect(screen.queryByRole('dialog', { name: 'Runtime settings' })).not.toBeInTheDocument();
 
     gate.resolve({
@@ -276,10 +278,10 @@ describe('RuntimeSettings extension picker slot', () => {
       toJSON: () => ({}),
     });
 
-    const provider = screen.getByRole('combobox', { name: 'Provider' });
+    const inside = screen.getByRole('slider');
 
     // 1. Drag from child inside -> release outside: must NOT close.
-    fireEvent.pointerDown(provider, { pointerId: 1, button: 0, clientX: 200, clientY: 120 });
+    fireEvent.pointerDown(inside, { pointerId: 1, button: 0, clientX: 200, clientY: 120 });
     fireEvent.pointerUp(dialog, { pointerId: 1, button: 0, clientX: 10, clientY: 10 });
     fireEvent.click(dialog, { clientX: 10, clientY: 10 });
     expect(screen.getByRole('dialog', { name: 'Runtime settings' })).toBeInTheDocument();
@@ -315,5 +317,153 @@ describe('RuntimeSettings extension picker slot', () => {
     fireEvent.click(dialog, { clientX: 12, clientY: 12 });
     expect(screen.queryByRole('dialog', { name: 'Runtime settings' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+});
+
+describe('RuntimeSettings reasoning mode', () => {
+  it('offers Standard and Pro only for models that support them', async () => {
+    const s = setup();
+    s.runtime.modelCatalogs.value = {
+      openai: [
+        { id: 'gpt-5', name: 'GPT-5', provider: 'openai' },
+        {
+          id: 'gpt-5-pro',
+          name: 'GPT-5 Pro',
+          provider: 'openai',
+          reasoning_modes: ['standard', 'pro'],
+        },
+      ],
+    };
+    await openPopover();
+    expect(screen.queryByRole('button', { name: /^Reasoning mode/ })).toBeNull();
+
+    act(() => s.setPreference('model', 'gpt-5-pro'));
+    await userEvent.click(screen.getByRole('button', { name: 'Reasoning mode: Standard' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Pro' }));
+    expect(s.selectedReasoningMode.value).toBe('pro');
+    expect(localStorage.getItem(s.keys.selectedReasoningMode)).toBe('pro');
+  });
+});
+
+describe('RuntimeSettings menu', () => {
+  const ids = ['one', 'two', 'three', 'four', 'five'];
+
+  it('lists four models, picks them by number and keeps a selected fifth in view', async () => {
+    const s = setup();
+    s.runtime.modelCatalogs.value = {
+      openai: ids.map((id) => ({ id, name: id, provider: 'openai' })),
+    };
+    s.selectedModel.value = 'one';
+    await openPopover();
+    const shown = () =>
+      within(nativeMenu()!)
+        .getAllByRole('radio')
+        .map((row) => row.firstChild?.textContent);
+    expect(shown()).toEqual(['one', 'two', 'three', 'four']);
+
+    await userEvent.keyboard('3');
+    expect(s.selectedModel.value).toBe('three');
+
+    await userEvent.click(screen.getByRole('button', { name: 'More models' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'five' }));
+    expect(s.selectedModel.value).toBe('five');
+    expect(shown()).toEqual(['one', 'two', 'three', 'four', 'five']);
+    expect(screen.queryByRole('button', { name: 'More models' })).not.toBeInTheDocument();
+    expect(document.querySelector('.runtime-menu')).toHaveFocus();
+  });
+
+  it('offers more models only when the provider has more', async () => {
+    const s = setup();
+    await openPopover();
+    expect(screen.queryByRole('button', { name: 'More models' })).not.toBeInTheDocument();
+    act(() => {
+      s.runtime.modelCatalogs.value = {
+        openai: ids.map((id) => ({ id, name: id, provider: 'openai' })),
+      };
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'More models' }));
+    const more = within(screen.getByRole('radiogroup', { name: 'More models' }));
+    expect(more.queryByRole('radio', { name: 'sol' })).not.toBeInTheDocument();
+    expect(more.getAllByRole('radio').at(-1)).toHaveAccessibleName('five');
+  });
+
+  it('switches provider from its submenu', async () => {
+    const s = setup();
+    s.endpoints.models = vi.fn(async () => ({ data: [{ id: 'sol' }, { id: 'luna' }] }));
+    await openPopover();
+    await userEvent.click(screen.getByRole('button', { name: 'Providers' }));
+    expect(screen.getByRole('radio', { name: 'OpenAI' })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: 'ChatGPT' }));
+    expect(s.selectedProvider.value).toBe('chatgpt');
+    expect(await screen.findByRole('radio', { name: 'luna' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'sol' })).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: /^Runtime settings: sol, ChatGPT/ }),
+    ).toHaveTextContent('ChatGPTsol');
+  });
+
+  it('turns MCP servers on and off and opens their settings', async () => {
+    const s = setup();
+    const server = (name: string, enabled: boolean) => ({
+      name,
+      configured: true,
+      enabled,
+      status: enabled ? 'ready' : 'stopped',
+      tools: 3,
+    });
+    s.endpoints.getMCP = vi.fn(async () => ({
+      servers: [server('github', false), server('linear', true)],
+      enabled: ['linear'],
+    })) as never;
+    s.endpoints.setMCP = vi.fn(async () => ({
+      servers: [server('github', true), server('linear', true)],
+      enabled: ['linear', 'github'],
+    })) as never;
+    await openPopover();
+    await userEvent.click(screen.getByRole('button', { name: /^MCP servers/ }));
+    expect(await screen.findByRole('checkbox', { name: 'Disable linear' })).toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Enable github' }));
+    expect(s.endpoints.setMCP).toHaveBeenCalledWith(expect.any(String), ['linear', 'github']);
+    expect(await screen.findByRole('checkbox', { name: 'Disable github' })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Manage MCPs' }));
+    expect(nativeMenu()).not.toBeInTheDocument();
+    expect(s.modal.value).toBe('mcp');
+  });
+
+  it('says when there are no MCP servers', async () => {
+    const s = setup();
+    s.endpoints.getMCP = vi.fn(async () => ({ servers: [], enabled: [] })) as never;
+    await openPopover();
+    await userEvent.click(screen.getByRole('button', { name: /^MCP servers/ }));
+    expect(await screen.findByText('No MCP servers yet')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Manage MCPs' })).toBeVisible();
+  });
+
+  it('closes a submenu before the menu', async () => {
+    setup();
+    await openPopover();
+    await userEvent.click(screen.getByRole('button', { name: 'Providers' }));
+    closePopover();
+    expect(screen.queryByRole('group', { name: 'Providers' })).not.toBeInTheDocument();
+    expect(nativeMenu()).toBeVisible();
+    closePopover();
+    expect(nativeMenu()).not.toBeInTheDocument();
+  });
+
+  it('opens provider settings, except on linked devices', async () => {
+    const s = setup();
+    await openPopover();
+    await userEvent.click(screen.getByRole('button', { name: 'Providers' }));
+    act(() => {
+      s.linkedDevicesMode.value = true;
+    });
+    expect(screen.queryByRole('button', { name: 'Manage providers' })).not.toBeInTheDocument();
+    act(() => {
+      s.linkedDevicesMode.value = false;
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Manage providers' }));
+    expect(nativeMenu()).not.toBeInTheDocument();
+    expect(s.modal.value).toBe('settings');
+    expect(s.settingsTab.value).toBe('providers');
   });
 });

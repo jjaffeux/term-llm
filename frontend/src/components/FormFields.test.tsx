@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/preact';
 import { describe, expect, it, vi } from 'vitest';
-import { SearchField, SettingsSelect } from './FormFields';
+import { SearchField } from './FormFields';
 import { ToggleSwitch } from './ToggleSwitch';
 
 describe('form markup primitives', () => {
@@ -17,26 +17,6 @@ describe('form markup primitives', () => {
     expect(checkbox).not.toBeChecked();
     fireEvent.click(checkbox);
     expect(change).toHaveBeenCalledOnce();
-  });
-
-  it('retains accessible select labels, options and change events', () => {
-    const change = vi.fn();
-    render(
-      <SettingsSelect id="modelSelect" label="Model" value="one" onChange={change}>
-        <option value="one">One</option>
-        <option value="two">Two</option>
-      </SettingsSelect>,
-    );
-    const select = screen.getByRole('combobox', { name: 'Model' });
-    expect(screen.getByLabelText('Model')).toBe(select);
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'One',
-      'Two',
-    ]);
-    expect(select).toHaveValue('one');
-    fireEvent.change(select, { target: { value: 'two' } });
-    expect(change).toHaveBeenCalledOnce();
-    expect(select).toHaveValue('two');
   });
 
   it('retains search icon variants, classes and input/keyboard handlers', () => {

@@ -137,18 +137,41 @@ func writeConfig(dir, url, token string) error {
 
 // LoginCommand leaves authentication entirely to agy on the caller's terminal.
 func LoginCommand(ctx context.Context) (*exec.Cmd, error) {
-	if err := ValidateEnvironment(nil); err != nil {
-		return nil, err
-	}
-	root, err := Root()
+	root, err := accountRoot()
 	if err != nil {
 		return nil, err
 	}
-	if err := prepareRoot(root); err != nil {
+	return accountCommand(ctx, root, "acp", "--login", "--gemini-dir", filepath.Join(root, "home", ".gemini"))
+}
+
+func LogoutCommand(ctx context.Context) (*exec.Cmd, error) {
+	root, err := accountRoot()
+	if err != nil {
 		return nil, err
 	}
-	cmd := exec.CommandContext(ctx, "agy", "acp", "--login", "--gemini-dir", filepath.Join(root, "home", ".gemini"))
+	cmd, err := accountCommand(ctx, root, "logout")
+	if err != nil {
+		return nil, err
+	}
+	(&Provider{root: root}).useAccountHome(cmd)
+	return cmd, nil
+}
+
+func accountRoot() (string, error) {
+	if err := ValidateEnvironment(nil); err != nil {
+		return "", err
+	}
+	root, err := Root()
+	if err != nil {
+		return "", err
+	}
+	return root, prepareRoot(root)
+}
+
+func accountCommand(ctx context.Context, root string, args ...string) (*exec.Cmd, error) {
+	cmd := exec.CommandContext(ctx, "agy", args...)
 	cmd.Dir = filepath.Join(root, "neutral")
+	var err error
 	cmd.Env, err = inferenceEnv(nil)
 	return cmd, err
 }

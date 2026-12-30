@@ -5,6 +5,7 @@ import { Icon } from './Icon';
 const signInSites: Record<string, string> = {
   'agy-bin': 'Google',
   chatgpt: 'ChatGPT',
+  'claude-bin': 'Claude',
   copilot: 'GitHub',
   grok: 'Grok',
   'grok-bin': 'Grok',
@@ -73,17 +74,17 @@ function SignInReply({ site, onReply }: { site: string; onReply: (reply: string)
 }
 
 export function ProviderSignIn({
-  id,
+  type,
   url,
   code,
   onReply,
 }: {
-  id: string;
+  type: string;
   url: string;
   code?: string;
   onReply?: (reply: string) => void;
 }) {
-  const site = signInSites[id] ?? id;
+  const site = signInSites[type] ?? type;
   const link = useRef<HTMLAnchorElement>(null);
   const [copied, setCopied] = useState(false);
   const [opened, setOpened] = useState(false);

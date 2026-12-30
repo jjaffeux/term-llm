@@ -136,7 +136,7 @@ func cachedOAuthDiscoveryInfos(provider string, pc config.ProviderConfig) []core
 	if err != nil || resolved.ProxyBinding != "" {
 		return nil
 	}
-	return responsesproviders.CachedScopedOAuthModels(resolved.Type, provider, resolved.BaseURL, resolved.Headers)
+	return responsesproviders.CachedScopedOAuthModels(resolved.Type, provider, resolved.Account, resolved.BaseURL, resolved.Headers)
 }
 
 // curatedScopedDiscoveryFacts are bundled facts only, independent of live
@@ -188,7 +188,7 @@ func hasPrivateOAuthCatalog(provider string, pc config.ProviderConfig) bool {
 	case config.ProviderTypeChatGPT, config.ProviderTypeGrok, config.ProviderTypeCopilot:
 		// Native public caches are keyed by the local account, not by a
 		// configured gateway. Never consult them for an unknown new scope.
-		return pc.ProxyBinding != "" || pc.BaseURL != "" || len(pc.Headers) != 0
+		return pc.Account != "" || pc.ProxyBinding != "" || pc.BaseURL != "" || len(pc.Headers) != 0
 	}
 	return false
 }

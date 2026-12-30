@@ -1,11 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { useRef } from 'preact/hooks';
 import { useStore } from '../app/context';
-import { speedTierName } from '../domain/runtime';
+import { useBlurAfterPointer } from '../hooks/use-blur-after-pointer';
 import { planSummary } from '../domain/plan';
 import { Icon } from './Icon';
-import { ContextMeter } from './ContextMeter';
 import { lazyComponent } from './lazyComponent';
-import { lazyPopover } from './lazyPopover';
 import { HeaderExtensions } from './HeaderExtensions';
 import { HeaderBreadcrumb } from './HeaderBreadcrumb';
 import { resolveProjectContext } from '../domain/project-context';
@@ -15,156 +13,10 @@ const ActivityMeter = lazyComponent(() =>
   import('./ActivityMeter').then((module) => module.ActivityMeter).catch(() => () => null),
 );
 
-// The chip shows the runtime; the panel that changes it loads when first needed.
-export const RuntimeSettings = lazyPopover('runtime settings', () =>
-  import('./RuntimeSettings').then((module) => module.RuntimeSettings),
-);
-
-function EffortMeter() {
-  return (
-    <svg
-      class="effort-meter"
-      width="14"
-      height="13"
-      viewBox="0 0 14 13"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <rect class="effort-meter-bar effort-meter-bar-1" x="0" y="9" width="2" height="4" rx="1" />
-      <rect class="effort-meter-bar effort-meter-bar-2" x="4" y="6" width="2" height="7" rx="1" />
-      <rect class="effort-meter-bar effort-meter-bar-3" x="8" y="3" width="2" height="10" rx="1" />
-      <rect class="effort-meter-bar effort-meter-bar-4" x="12" y="0" width="2" height="13" rx="1" />
-    </svg>
-  );
-}
-
-function RuntimePicker() {
-  const store = useStore();
-  const [open, setOpen] = useState(false);
-  const [pointerOpened, setPointerOpened] = useState(false);
-  const popoverID = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
-  // The selected runtime is the target of an in-progress model swap. Keep it
-  // visible while the durable session still reports the previous runtime; if
-  // cancelled, the selected target remains ready for the next reply.
-  const {
-    providerID,
-    selectedModel,
-    fallbackModel,
-    model,
-    modelName,
-    efforts,
-    effort,
-    tiers,
-    speedTier,
-    fixedTier,
-    pending: runtimePending,
-    locked,
-  } = store.effectiveRuntime();
-  const close = () => {
-    setOpen(false);
-    trigger.current?.focus({ preventScroll: true });
-  };
-  const baseDisplayModel = modelName || 'Auto';
-  const displayModel = runtimePending ? 'Loading runtime…' : baseDisplayModel;
-  const speedBadge =
-    runtimePending ||
-    !speedTier ||
-    ['auto', 'default', 'standard'].includes(speedTier.toLowerCase())
-      ? ''
-      : speedTierName(speedTier).toLowerCase();
-  const picker = (
-    <div class={`model-picker ${locked ? 'locked' : ''}`}>
-      <div class="model-chip model-chip-primary" data-chip="model">
-        <button
-          ref={trigger}
-          type="button"
-          class="chip-trigger narrow-header-action header-action"
-          data-speed-badge={speedBadge ? true : undefined}
-          aria-haspopup="dialog"
-          aria-controls={popoverID}
-          aria-expanded={open}
-          aria-label={`Runtime settings: ${displayModel}${speedBadge ? `, ${speedBadge}` : ''}${effort ? `, ${effort} effort` : ''}`}
-          data-effort-level={runtimePending ? 'auto' : effort || 'auto'}
-          aria-busy={runtimePending || undefined}
-          title={
-            locked
-              ? `${displayModel} · view runtime and queue reasoning effort for the next model turn`
-              : `${displayModel} · choose provider, model, and reasoning effort`
-          }
-          onPointerEnter={() => void RuntimeSettings.preload()}
-          onFocus={() => void RuntimeSettings.preload()}
-          onClick={(event) => {
-            if (open) return close();
-            setPointerOpened(event.detail > 0);
-            setOpen(true);
-          }}
-        >
-          <span class={`chip-label ${!selectedModel && fallbackModel ? 'stats-muted' : ''}`}>
-            {displayModel}
-          </span>
-          {speedBadge && (
-            <span class="runtime-speed-badge" data-speed={speedTier}>
-              {speedBadge}
-            </span>
-          )}
-          <EffortMeter />
-        </button>
-      </div>
-    </div>
-  );
-  const overlay = open && (
-    <RuntimeSettings
-      id={popoverID}
-      trigger={trigger}
-      pointerOpened={pointerOpened}
-      providerID={providerID}
-      modelID={model?.id || ''}
-      efforts={efforts}
-      tiers={tiers}
-      speedTier={speedTier}
-      fixedTier={fixedTier}
-      onClose={close}
-    />
-  );
-  return (
-    <>
-      {picker}
-      {overlay}
-    </>
-  );
-}
-
 export function Header() {
   const store = useStore();
   const header = useRef<HTMLElement>(null);
-  // Keep focus restoration for keyboard navigation, but do not leave any header action
-  // focused after a pointer/touch interaction closes its surface.
-  useEffect(() => {
-    let blurFrame = 0;
-    const blurFocusedAction = () => {
-      cancelAnimationFrame(blurFrame);
-      blurFrame = requestAnimationFrame(() => {
-        const active = document.activeElement;
-        if (
-          active instanceof HTMLButtonElement &&
-          header.current?.contains(active) &&
-          active.matches('.header-action, .mobile-menu, .header-crumb, .header-title-badge')
-        )
-          active.blur();
-      });
-    };
-    const blurAfterPointerClick = (event: MouseEvent) => {
-      if (event.detail > 0) blurFocusedAction();
-    };
-    addEventListener('pointerup', blurFocusedAction, true);
-    addEventListener('click', blurAfterPointerClick, true);
-    return () => {
-      cancelAnimationFrame(blurFrame);
-      removeEventListener('pointerup', blurFocusedAction, true);
-      removeEventListener('click', blurAfterPointerClick, true);
-    };
-  }, []);
+  useBlurAfterPointer(header, '.header-action, .mobile-menu, .header-crumb, .header-title-badge');
   const session = store.activeSession.value;
   const resumableShell = Boolean(
     session &&
@@ -240,11 +92,7 @@ export function Header() {
           />
         ) : (
           <div class="header-controls-row">
-            <div class="header-stats" id="headerStats">
-              <RuntimePicker />
-            </div>
             <ActivityMeter />
-            <ContextMeter />
             <div class="header-context-actions">
               {resumableShell && session && (
                 <button

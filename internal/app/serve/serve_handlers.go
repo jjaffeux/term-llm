@@ -2443,6 +2443,7 @@ func (s *serveServer) handleProviders(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, map[string]any{
 			"name":          p.Name,
+			"display_name":  cfg.Providers[p.Name].DisplayName,
 			"type":          p.Type,
 			"models":        models,
 			"configured":    p.Configured,

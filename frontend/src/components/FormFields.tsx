@@ -1,30 +1,5 @@
 import { Icon, type IconName } from './Icon';
-import type { ComponentChildren, InputHTMLAttributes, SelectHTMLAttributes } from 'preact';
-import { SelectControl } from './SelectControl';
-
-export function SettingsSelect({
-  id,
-  label,
-  children,
-  ...select
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: SelectHTMLAttributes<HTMLSelectElement>['onChange'];
-  children: ComponentChildren;
-}) {
-  return (
-    <div class="settings-field">
-      <label class="settings-label" for={id}>
-        {label}
-      </label>
-      <SelectControl class="settings-select" id={id} {...select}>
-        {children}
-      </SelectControl>
-    </div>
-  );
-}
+import type { InputHTMLAttributes } from 'preact';
 
 type SearchFieldProps = Pick<
   InputHTMLAttributes<HTMLInputElement>,

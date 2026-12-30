@@ -81,6 +81,11 @@ func directClaudeAccount(env []string) string {
 	return "direct:" + hex.EncodeToString(sum[:8])
 }
 
+func OnlyClaudeToken(env map[string]string) bool {
+	_, ok := env["CLAUDE_CODE_OAUTH_TOKEN"]
+	return len(env) == 0 || ok && len(env) == 1
+}
+
 // claudeLaunchAccount identifies whose plan a Claude Code process launched with
 // env reports on, or "" when its readings cannot be attributed.
 func (p *ClaudeBinProvider) claudeLaunchAccount(env []string) string {
@@ -89,7 +94,7 @@ func (p *ClaudeBinProvider) claudeLaunchAccount(env []string) string {
 		return proxyClaudeAccount(root)
 	}
 	// Provider env can select another login in ways that cannot be enumerated.
-	if len(p.extraEnv) > 0 {
+	if !OnlyClaudeToken(p.extraEnv) {
 		return ""
 	}
 	return directClaudeAccount(env)

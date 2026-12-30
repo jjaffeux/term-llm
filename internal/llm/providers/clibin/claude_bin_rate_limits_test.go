@@ -132,6 +132,14 @@ func TestClaudeRateLimitEventIsBoundToTheLaunchedLogin(t *testing.T) {
 		feedClaudeLine(t, p, tokenA(), claudeRateLimitEventLine)
 		assertNone("provider env " + key)
 	}
+	own := NewClaudeBinProvider("", nil)
+	own.extraEnv = map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "token-own"}
+	ownEnv := []string{"HOME=/home/user", "CLAUDE_CODE_OAUTH_TOKEN=token-own"}
+	feedClaudeLine(t, own, ownEnv, claudeRateLimitEventLine)
+	assertNone("another provider's own token")
+	if _, ok := ObservedClaudeRateLimits("", ownEnv); !ok {
+		t.Fatal("missing reading for a provider with its own token")
+	}
 	// Lines handled outside a launched command carry no account.
 	feedClaudeLineWithContext(t, NewClaudeBinProvider("", nil), context.Background(), claudeRateLimitEventLine)
 	assertNone("no launch account")

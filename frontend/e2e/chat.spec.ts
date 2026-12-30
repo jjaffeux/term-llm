@@ -769,7 +769,10 @@ test('loads, navigates sessions, opens settings and preserves normal namespace h
   await page.locator('#settingsBtn').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await expect(settings).toBeVisible();
-  await settings.getByLabel('Provider', { exact: true }).selectOption('openai');
+  await expect(settings.getByRole('tab', { name: 'Interface' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   expect(
     await page.evaluate(() => ({
       legacy: 'TermLLMApp' in window,
@@ -1010,12 +1013,16 @@ test('breadcrumb header preserves desktop height and fixed phone rows with every
     const header = page.locator('.main-header');
     await expect(header).toHaveCSS('height', width < 768 ? '89px' : '64px');
     expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    // The window size drops on phones, and the percentage on the narrowest,
-    // where the ring alone keeps every other control on the row.
     await expect(contextMeter).toBeVisible();
-    await expect(contextMeter).toHaveText(width < 360 ? '' : width < 768 ? '93%' : '93% · 160k', {
-      useInnerText: true,
-    });
+    await expect(contextMeter.locator('.context-ring-fill')).toBeVisible();
+    const box = (await page.locator('.composer-box').boundingBox())!;
+    const send = (await page.locator('#sendBtn').boundingBox())!;
+    for (const control of [contextMeter, page.getByRole('button', { name: /^Runtime settings/ })]) {
+      const rect = (await control.boundingBox())!;
+      expect(rect.x).toBeGreaterThanOrEqual(box.x);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(send.x);
+      expect(Math.abs(rect.y + rect.height / 2 - send.y - send.height / 2)).toBeLessThanOrEqual(1);
+    }
     expect(
       await project.locator('span').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     ).toBe(true);
@@ -1099,7 +1106,7 @@ test('context meter opens its details as an anchored card or a phone sheet', asy
     await expect(card.getByRole('button', { name: 'Compact now' })).toHaveCSS('min-height', '44px');
   } else {
     const trigger = (await meter.boundingBox())!;
-    expect(box.y).toBeGreaterThanOrEqual(trigger.y + trigger.height);
+    expect(box.y + box.height).toBeLessThanOrEqual(trigger.y);
   }
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
@@ -1147,15 +1154,17 @@ test('breadcrumb crumbs mark hover and open state without a box and release focu
 test('Standard overrides the configured Fast default for the next reply', async ({ page }) => {
   await open(page, '', { model: 'gpt-6.2-sol', speeds: true, serviceTier: 'fast' });
   const trigger = page.getByRole('button', { name: /^Runtime settings: gpt-6.2-sol/ });
-  const badge = trigger.locator('.runtime-speed-badge');
-  await expect(badge).toHaveText('fast');
+  const bolts = trigger.locator('.speed-bolts svg');
+  await expect(bolts).toHaveCount(1);
   await trigger.click();
   const picker = page.getByRole('dialog', { name: 'Runtime settings' });
-  await expect(picker.getByRole('radio', { name: 'Fast', exact: true })).toBeChecked();
-  await picker.locator('label[data-speed=""]').click();
-  await expect(picker.getByRole('radio', { name: 'Standard' })).toBeChecked();
-  await expect(badge).toHaveCount(0);
-  await picker.getByRole('button', { name: 'Close runtime settings' }).click();
+  await picker.getByRole('button', { name: 'Speed: Fast' }).click();
+  await expect(picker.getByRole('radio', { name: /^Fast/ })).toBeChecked();
+  await picker.getByRole('radio', { name: /^Standard/ }).click();
+  await expect(picker.getByRole('button', { name: 'Speed: Standard' })).toBeVisible();
+  await expect(bolts).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
 
   const submitted = page.waitForRequest(
     (request) => request.method() === 'POST' && request.url().endsWith('/v1/responses'),
@@ -1172,39 +1181,53 @@ test('runtime speed supports keyboard selection and remembers Ultrafast across m
   const trigger = page.getByRole('button', { name: /^Runtime settings: gpt-6.2-sol/ });
   await trigger.click();
   const picker = page.getByRole('dialog', { name: 'Runtime settings' });
-  const speed = picker.getByRole('radiogroup', { name: 'Speed' });
-  // The panel loads on first use, and evaluateAll does not wait for it.
-  await expect(speed).toBeVisible();
-  const rowPositions = await speed
-    .locator('label')
-    .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().top));
-  expect(new Set(rowPositions).size).toBe(1);
-  const standard = speed.getByRole('radio', { name: 'Standard' });
-  await expect(standard).toBeChecked();
+  const speed = picker.locator('[data-submenu="speed"]');
   if (testInfo.project.name === 'desktop') {
-    await standard.focus();
-    await standard.press('ArrowLeft');
+    await speed.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(picker.getByRole('group', { name: 'Speed' })).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+    await expect(speed).toBeFocused();
   } else {
-    await speed.locator('label[data-speed="ultrafast"]').tap();
+    await speed.tap();
+    await expect(
+      picker.getByText('The fastest available responses for latency-sensitive work.'),
+    ).toBeVisible();
+    await picker.getByRole('radio', { name: /^Ultrafast/ }).tap();
   }
-  await expect(speed.getByRole('radio', { name: 'Ultrafast' })).toBeChecked();
-  await expect(
-    picker.getByText('The fastest available responses for latency-sensitive work.'),
-  ).toBeVisible();
-  await expect(trigger.locator('.runtime-speed-badge')).toHaveText('ultrafast');
+  await expect(speed).toHaveAccessibleName('Speed: Ultrafast');
+  await expect(trigger.locator('.speed-bolts svg')).toHaveCount(2);
   if (testInfo.project.name === 'desktop') {
     const label = trigger.locator('.chip-label');
     expect(await label.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
   }
 
-  const model = picker.getByRole('combobox', { name: 'Runtime model' });
-  await model.selectOption('gpt-6.2-astra');
-  await expect(picker.getByRole('switch', { name: 'Fast mode' })).toBeChecked();
+  await picker.getByRole('radio', { name: 'gpt-6.2-astra' }).click();
+  await expect(speed).toHaveAccessibleName('Speed: Fast');
   await expect(picker.getByRole('status')).toHaveText(
     "Ultrafast isn't available for gpt-6.2-astra, so speed fell back to Fast.",
   );
-  await model.selectOption('gpt-6.2-sol');
-  await expect(speed.getByRole('radio', { name: 'Ultrafast' })).toBeChecked();
+  await picker.getByRole('radio', { name: 'gpt-6.2-sol' }).click();
+  await expect(speed).toHaveAccessibleName('Speed: Ultrafast');
+});
+
+test('runtime submenus stay on screen beside their row', async ({ page }, testInfo) => {
+  await open(page, '', { model: 'gpt-6.2-sol', speeds: true });
+  await page.getByRole('button', { name: /^Runtime settings: gpt-6.2-sol/ }).click();
+  const picker = page.getByRole('dialog', { name: 'Runtime settings' });
+  await picker.locator('[data-submenu="speed"]').click();
+  const box = (await picker.getByRole('group', { name: 'Speed' }).boundingBox())!;
+  const viewport = page.viewportSize()!;
+  if (testInfo.project.name === 'desktop') {
+    const row = (await picker.locator('[data-submenu="speed"]').boundingBox())!;
+    expect(box.y).toBeLessThanOrEqual(row.y);
+    expect(box.y + box.height).toBeGreaterThanOrEqual(row.y + row.height);
+  }
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
 });
 
 test('runtime speed colors default to neutral and accept theme extension variables', async ({
@@ -1215,52 +1238,32 @@ test('runtime speed colors default to neutral and accept theme extension variabl
   const trigger = page.getByRole('button', { name: /^Runtime settings: gpt-6.2-sol/ });
   await trigger.click();
   const picker = page.getByRole('dialog', { name: 'Runtime settings' });
-  const badge = trigger.locator('.runtime-speed-badge');
-  const selected = picker.locator('.speed-option input:checked + span');
-  const option = (tier: string) => picker.locator(`.speed-option[data-speed="${tier}"]`);
+  const bolts = trigger.locator('.speed-bolts');
+  const choose = async (name: RegExp) => {
+    await picker.locator('[data-submenu="speed"]').click();
+    await picker.getByRole('radio', { name }).click();
+  };
 
-  for (const tier of ['priority', 'ultrafast']) {
-    await option(tier).click();
-    await expect(badge).toHaveCSS('color', 'rgb(13, 13, 13)');
-    await expect(selected).toHaveCSS('color', 'rgb(13, 13, 13)');
-  }
-
-  await page.emulateMedia({ colorScheme: 'dark' });
-  for (const tier of ['priority', 'ultrafast']) {
-    await option(tier).click();
-    for (const element of [badge, selected]) {
-      await expect(element).toHaveCSS('color', 'rgb(236, 236, 236)');
-      await expect(element).toHaveCSS('background-color', 'rgb(15, 15, 15)');
+  for (const [scheme, color] of [
+    ['light', 'rgb(13, 13, 13)'],
+    ['dark', 'rgb(236, 236, 236)'],
+  ] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const name of [/^Fast/, /^Ultrafast/]) {
+      await choose(name);
+      await expect(bolts).toHaveCSS('color', color);
     }
   }
 
   await page.addStyleTag({
-    content: `:root {
-      --speed-fast-color: #80aaff;
-      --speed-fast-bg: #221144;
-      --speed-ultrafast-color: #ffcf80;
-      --speed-ultrafast-bg: #221100;
-    }`,
+    content: ':root { --speed-fast-color: #80aaff; --speed-ultrafast-color: #ffcf80; }',
   });
-  for (const [tier, color, background] of [
-    ['ultrafast', 'rgb(255, 207, 128)', 'rgb(34, 17, 0)'],
-    ['priority', 'rgb(128, 170, 255)', 'rgb(34, 17, 68)'],
-  ]) {
-    await option(tier).click();
-    for (const element of [badge, selected]) {
-      await expect(element).toHaveCSS('color', color);
-      await expect(element).toHaveCSS('background-color', background);
-    }
-  }
-
-  await picker.getByRole('combobox', { name: 'Runtime model' }).selectOption('gpt-6.2-astra');
-  const fastSwitch = picker.getByRole('switch', { name: 'Fast mode' });
-  await expect(fastSwitch).toBeChecked();
-  await expect(fastSwitch).toHaveCSS('background-color', 'rgb(34, 17, 68)');
-  await expect(fastSwitch.locator('span')).toHaveCSS('background-color', 'rgb(128, 170, 255)');
+  await expect(bolts).toHaveCSS('color', 'rgb(255, 207, 128)');
+  await choose(/^Fast/);
+  await expect(bolts).toHaveCSS('color', 'rgb(128, 170, 255)');
 });
 
-test('mobile header keeps the active runtime legible without overflowing when controls compete', async ({
+test('mobile message box keeps the active runtime legible without overflowing when controls compete', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'mobile-only layout');
@@ -1275,7 +1278,7 @@ test('mobile header keeps the active runtime legible without overflowing when co
   );
   expect(
     await page
-      .locator('.main-header')
+      .locator('.composer-box')
       .evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
   ).toBe(true);
 
@@ -1350,34 +1353,22 @@ test('mobile floating surfaces dismiss from their outside area and restore inter
   await open(page);
 
   const runtimeTrigger = page.getByRole('button', { name: 'Runtime settings' });
-  const runtimeClose = page.getByRole('button', { name: 'Close runtime settings' });
   await runtimeTrigger.click();
   const runtime = page.getByRole('dialog', { name: 'Runtime settings' });
   await expect(runtime).toBeVisible();
   expect(await runtime.evaluate((el) => el.getBoundingClientRect().right <= innerWidth)).toBe(true);
-  await expect(runtimeClose).toBeFocused();
-  await expect(page.getByRole('combobox', { name: 'Provider' })).not.toBeFocused();
-  await expect(runtime).toHaveCSS('border-radius', '16px');
-  await expect(page.getByRole('combobox', { name: 'Runtime model' })).toHaveCSS(
-    'min-height',
-    '48px',
-  );
+  await expect(runtime.locator('.runtime-panel')).toBeFocused();
+  const row = runtime.getByRole('button', { name: 'Providers' });
+  expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.mouse.click(4, 180);
-  await expect(runtime).toBeHidden();
-  await expect(runtimeTrigger).not.toBeFocused();
-  await expect(runtimeTrigger).toHaveCSS('box-shadow', 'none');
-
-  await runtimeTrigger.click();
-  await expect(runtimeClose).toBeFocused();
-  await runtimeClose.click();
   await expect(runtime).toBeHidden();
   await expect(runtimeTrigger).not.toBeFocused();
   await expect(runtimeTrigger).toHaveCSS('box-shadow', 'none');
 
   // Keyboard dismissal still restores focus, using a rounded ring without WebKit artifacts.
   await runtimeTrigger.press('Enter');
-  await expect(runtimeClose).toBeFocused();
-  await runtimeClose.press('Enter');
+  await expect(runtime.locator('.runtime-panel')).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(runtime).toBeHidden();
   await expect(runtimeTrigger).toBeFocused();
   await expect(runtimeTrigger).toHaveCSS('outline-style', 'none');

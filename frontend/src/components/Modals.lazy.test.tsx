@@ -56,7 +56,7 @@ it('preserves the extension settings loading and import-error messages', async (
     expect(
       await screen.findByText('Could not load extension settings. Reload the page to retry.'),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Model' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Interface' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Extensions' }));
     expect(
       screen.getByText('Could not load extension settings. Reload the page to retry.'),

@@ -90,7 +90,7 @@ export function ActivityMeter() {
     <>
       <button
         type="button"
-        class="activity-trigger header-action narrow-header-action"
+        class="activity-trigger header-action"
         style={{ paddingInline: '6.4px' }}
         data-state={count ? 'active' : unknown ? 'unknown' : 'idle'}
         aria-haspopup="dialog"

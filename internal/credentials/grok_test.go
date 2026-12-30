@@ -101,7 +101,7 @@ func TestGrokCredentialRefreshRotationContinuityAndConcurrency(t *testing.T) {
 			t.Fatalf("refreshed creds = %+v", creds)
 		}
 	}
-	must.NoErr(t, ClearGrokCredentialsIfRefreshToken("old-refresh"))
+	must.NoErr(t, ClearGrokAccountIfRefreshToken("", "old-refresh"))
 	if !GrokCredentialsExist() {
 		t.Fatal("stale conditional clear removed rotated credentials")
 	}

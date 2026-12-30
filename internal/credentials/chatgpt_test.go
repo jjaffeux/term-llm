@@ -68,7 +68,7 @@ func TestClearChatGPTCredentialsIfRefreshTokenPreservesNewerCredentials(t *testi
 	}
 	must.NoErr(t, SaveChatGPTCredentials(newer), "save credentials")
 
-	credPath, err := getChatGPTCredentialsPath()
+	credPath, err := getChatGPTCredentialsPath("")
 	must.NoErr(t, err, "get credentials path")
 	must.NoErr(t, clearChatGPTCredentialsIfRefreshTokenAtPath(credPath, "stale-refresh"), "conditionally clear stale token")
 	stored, err := GetChatGPTCredentials()
@@ -149,7 +149,7 @@ func runChatGPTCredentialsLockHelper(t *testing.T) {
 	if action == "acquire" {
 		must.NoErr(t, os.WriteFile(ready, nil, 0o600), "signal lock attempt")
 	}
-	must.NoErr(t, withChatGPTCredentialsLock(func(string) error {
+	must.NoErr(t, withChatGPTCredentialsLock("", func(string) error {
 		if action == "acquire" {
 			return os.WriteFile(acquired, nil, 0o600)
 		}

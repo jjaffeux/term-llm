@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -16,6 +17,14 @@ import (
 func ValidateProviderCompatibility(name string, cfg *ProviderConfig) error {
 	if cfg == nil {
 		return nil
+	}
+	if cfg.Account != "" {
+		if !SupportsAccounts(InferProviderType(name, cfg.Type)) {
+			return fmt.Errorf("provider %q: account is only supported for chatgpt, copilot and grok", name)
+		}
+		if err := ValidateAccountName(cfg.Account); err != nil {
+			return fmt.Errorf("provider %q: %w", name, err)
+		}
 	}
 	if cfg.Safe != nil && InferProviderType(name, cfg.Type) != ProviderTypeAgyBin {
 		return fmt.Errorf("provider %q: safe is only supported for agy-bin", name)
@@ -35,6 +44,19 @@ func ValidateProviderCompatibility(name string, cfg *ProviderConfig) error {
 		}
 	}
 	return nil
+}
+
+var accountNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+
+func ValidateAccountName(name string) error {
+	if name != "" && !accountNamePattern.MatchString(name) {
+		return fmt.Errorf("invalid account name %q: use lowercase letters, digits, - and _", name)
+	}
+	return nil
+}
+
+func SupportsAccounts(providerType ProviderType) bool {
+	return providerType == ProviderTypeChatGPT || providerType == ProviderTypeCopilot || providerType == ProviderTypeGrok
 }
 
 var warnLegacyAgy sync.Once

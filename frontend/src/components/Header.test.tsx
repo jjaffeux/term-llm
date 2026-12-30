@@ -6,6 +6,7 @@ import { initialProjection } from '../domain/response';
 import { AppStore } from '../stores/app-store';
 import { testConfig, testSession } from '../stores/store-test-fixtures';
 import { Header } from './Header';
+import { RuntimePicker } from './RuntimePicker';
 
 let store: AppStore | undefined;
 afterEach(() => {
@@ -88,7 +89,7 @@ describe('runtime header', () => {
 
     render(
       <StoreContext.Provider value={store}>
-        <Header />
+        <RuntimePicker />
       </StoreContext.Provider>,
     );
 
@@ -96,7 +97,8 @@ describe('runtime header', () => {
     expect(trigger).toHaveTextContent('gpt-5.6-sol');
     expect(trigger).not.toHaveTextContent('gpt-6-astra');
     await userEvent.click(trigger);
-    expect(await screen.findByRole('combobox', { name: 'Runtime model' })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'Runtime model' })).toHaveValue('gpt-5.6-sol');
+    const selected = await screen.findByRole('radio', { name: 'gpt-5.6-sol' });
+    expect(selected).toBeChecked();
+    expect(selected).toBeDisabled();
   });
 });
