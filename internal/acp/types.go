@@ -91,6 +91,10 @@ type AuthenticateRequest struct {
 	Meta     json.RawMessage `json:"_meta,omitempty"`
 }
 
+type AuthenticateResponse struct {
+	Meta json.RawMessage `json:"_meta,omitempty"`
+}
+
 type Header struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`

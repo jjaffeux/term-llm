@@ -105,6 +105,7 @@ func TestSavedKeysApplyImmediatelyAndPersist(t *testing.T) {
 
 func TestUpdateRejectsProvidersWithoutAKey(t *testing.T) {
 	path := isolate(t, "")
+	t.Setenv("PATH", t.TempDir())
 	handler := &Handler{Live: &runtime.LiveConfig{}, Startup: &config.Config{}, Changed: func(string) { t.Fatal("reported a change") }}
 	for _, body := range []string{
 		`{"op":"update","provider":"openai","api_key":" "}`,
@@ -112,6 +113,7 @@ func TestUpdateRejectsProvidersWithoutAKey(t *testing.T) {
 		`{"op":"update","provider":"nope","api_key":"secret"}`,
 		`{"op":"sign_in","provider":"openai"}`,
 		`{"op":"sign_in","provider":"cursor-bin"}`,
+		`{"op":"reply_sign_in","provider":"agy-bin","code":" "}`,
 		`{"op":"other"}`,
 	} {
 		post(t, handler, body, http.StatusBadRequest)
@@ -141,7 +143,8 @@ func TestRead(t *testing.T) {
 		"anthropic":  {ID: "anthropic", APIKey: true, Configured: true},
 		"gemini":     {ID: "gemini", APIKey: true, Configured: true},
 		"openai":     {ID: "openai", APIKey: true},
-		"claude-bin": {ID: "claude-bin", Setup: "Install Claude Code (claude on PATH)"},
+		"claude-bin": {ID: "claude-bin", InstallURL: "https://code.claude.com/docs/en/setup"},
+		"grok-bin":   {ID: "grok-bin", InstallURL: "https://docs.x.ai/build/overview#install"},
 		"chatgpt":    {ID: "chatgpt", SignIn: true},
 	} {
 		if got := find(t, listed, id); got != want {
@@ -149,8 +152,8 @@ func TestRead(t *testing.T) {
 		}
 	}
 	for _, p := range listed {
-		if p.ID == "venice" {
-			t.Fatal("disabled provider listed")
+		if p.ID == "venice" || p.ID == "cursor-bin" {
+			t.Fatalf("%s listed", p.ID)
 		}
 	}
 	if listed[0].ID != "anthropic" || listed[1].ID != "gemini" || listed[2].Configured {
@@ -174,8 +177,8 @@ func TestReadIncludesEveryProviderChatOffers(t *testing.T) {
 	if p := find(t, listed, "corp"); !p.Configured || !p.APIKey {
 		t.Errorf("corp = %+v", p)
 	}
-	for _, id := range []string{"agy-bin", "claude-bin", "cursor-bin", "grok-bin", "vibe-bin"} {
-		if p := find(t, listed, id); p.APIKey || p.Setup == "" {
+	for _, id := range []string{"agy-bin", "claude-bin", "grok-bin", "vibe-bin"} {
+		if p := find(t, listed, id); p.APIKey || p.Configured == (p.InstallURL != "") && !p.SignIn {
 			t.Errorf("%s = %+v", id, p)
 		}
 	}

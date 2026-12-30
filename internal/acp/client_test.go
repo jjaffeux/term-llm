@@ -60,7 +60,7 @@ func TestClientLifecyclePreservesPromptMetadata(t *testing.T) {
 	if len(init.AuthMethods) != 1 || init.AuthMethods[0].ID != "cached_token" {
 		t.Fatalf("auth methods = %+v", init.AuthMethods)
 	}
-	must.NoErr(t, client.Authenticate(context.Background(), AuthenticateRequest{MethodID: "cached_token"}))
+	must.NoErr(t, must.ErrOf(client.Authenticate(context.Background(), AuthenticateRequest{MethodID: "cached_token"})))
 	session, err := client.NewSession(context.Background(), NewSessionRequest{CWD: "/tmp", MCPServers: []MCPServer{}})
 	must.NoErr(t, err)
 	var prompt PromptResponse

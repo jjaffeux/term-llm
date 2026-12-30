@@ -5,6 +5,7 @@ package providerspec
 
 import (
 	"os"
+	"os/exec"
 	"strings"
 )
 
@@ -93,7 +94,9 @@ type Spec struct {
 	HostEnv string
 	// Setup is the step that sets the provider up, when it is not simply
 	// "set APIKeyEnv".
-	Setup string
+	Setup      string
+	Command    string
+	InstallURL string
 	// ListModels reports whether the provider can list models upstream. It is
 	// derived from ModelListing (anything but ModelListingCurated or empty).
 	ListModels bool
@@ -199,6 +202,14 @@ func (s Spec) SetupHint() string {
 	default:
 		return "add providers." + s.Name + " to config.yaml"
 	}
+}
+
+func (s Spec) CommandInstalled() bool {
+	if s.Command == "" {
+		return true
+	}
+	_, err := exec.LookPath(s.Command)
+	return err == nil
 }
 
 // RequiresAPIKey reports whether the provider cannot run without an API key.
@@ -363,30 +374,35 @@ var specs = []Spec{
 		Defaults:    []DefaultField{{"model", "sonnet"}, {"fast_model", "haiku"}},
 		Description: "Local Claude Code credentials (claude-bin CLI)",
 		Credential:  CredentialNone, Setup: "install Claude Code (claude on PATH)",
+		Command: "claude", InstallURL: "https://code.claude.com/docs/en/setup",
 	},
 	{
 		Name: "grok-bin", FixedToolBridge: true, ModelListTimeoutSeconds: 45, CredentialLabel: "grok CLI login (no key needed)", Aliases: []string{"grok cli"}, Type: TypeGrokBin, HeaderPolicy: HeaderPolicyExternal, ModelListing: ModelListingGrokBin, Availability: AvailabilityGrokBin, Wizard: WizardSpec{Order: 6, Label: "Grok Build CLI - grok.com OAuth", Hint: "install and log in with the Grok Build CLI"},
 		Defaults:    []DefaultField{{"model", "grok-4.6"}, {"fast_model", "grok-composer-2.5-fast"}},
 		Description: "Grok Build CLI via local grok.com OAuth login",
 		Credential:  CredentialOAuth, Setup: "install the Grok Build CLI and log in",
+		Command: "grok", InstallURL: "https://docs.x.ai/build/overview#install",
 	},
 	{
 		Name: "cursor-bin", FixedToolBridge: true, ModelListTimeoutSeconds: 45, CredentialLabel: "Cursor Agent login or CURSOR_API_KEY", Aliases: []string{"cursor cli"}, Type: TypeCursorBin, HeaderPolicy: HeaderPolicyExternal, ModelListing: ModelListingCursorBin, Availability: AvailabilityCursorBin, Wizard: WizardSpec{Order: 7, Label: "Cursor Agent CLI - Cursor login", Hint: "install Cursor Agent and run 'cursor-agent login'"},
 		Defaults:    []DefaultField{{"model", "auto-smart"}, {"fast_model", "composer-2.5"}},
 		Description: "Cursor Agent via local Cursor login or CURSOR_API_KEY",
 		Credential:  CredentialOAuth, APIKeyEnv: "CURSOR_API_KEY", Setup: "run cursor-agent login or set CURSOR_API_KEY",
+		Command: "cursor-agent",
 	},
 	{
 		Name: "agy-bin", FixedToolBridge: true, BridgeDefersTools: true, ModelListTimeoutSeconds: 45, CredentialLabel: "agy Antigravity login (no key needed)", Aliases: []string{"agy cli"}, Type: TypeAgyBin, HeaderPolicy: HeaderPolicyExternal, ModelListing: ModelListingAgyBin, Availability: AvailabilityAgyBin, Wizard: WizardSpec{Order: 8, Label: "Antigravity agy CLI - Google subscription", Hint: "install agy; use term-llm agy-login for a personal profile"},
 		Defaults:    []DefaultField{{"model", "gemini-3.6-flash-high"}, {"fast_model", "gemini-3.6-flash-low"}},
 		Description: "Antigravity subscription through the local agy CLI",
 		Credential:  CredentialOAuth, Setup: "install agy; use term-llm agy-login or a shared-login proxy",
+		Command: "agy", InstallURL: "https://antigravity.google/docs/cli/install",
 	},
 	{
 		Name: "vibe-bin", FixedToolBridge: true, ModelListTimeoutSeconds: 90, CredentialLabel: "Mistral Vibe CLI sign-in (no key needed)", Aliases: []string{"vibe cli", "mistral vibe"}, Type: TypeVibeBin, HeaderPolicy: HeaderPolicyExternal, ModelListing: ModelListingVibeBin, Availability: AvailabilityVibeBin, Wizard: WizardSpec{Order: 18, Label: "Mistral Vibe CLI - Vibe subscription", Hint: "install Mistral Vibe and sign in with 'vibe'"},
 		Defaults:    []DefaultField{{"model", "mistral-large-4-0"}, {"fast_model", "zai-glm-5-3-flash"}},
 		Description: "Mistral Vibe subscription through the local vibe-acp CLI",
 		Credential:  CredentialOAuth, Setup: "install Mistral Vibe and sign in with vibe",
+		Command: "vibe-acp", InstallURL: "https://docs.mistral.ai/vibe/code/cli/install-setup",
 	},
 	{
 		Name: "ollama", Type: TypeOllama, HeaderPolicy: HeaderPolicyHTTP, ModelListing: ModelListingOllama,

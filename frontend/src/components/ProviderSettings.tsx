@@ -11,9 +11,6 @@ import { ProviderSignIn } from './ProviderSignIn';
 
 const signInPollMS = 2000;
 
-const pendingSignIns = (providers: ProviderSetting[]) =>
-  providers.flatMap(({ id, sign_in_code: code }) => (code ? id : [])).join();
-
 function ProviderRow({
   provider,
   onRequest,
@@ -21,7 +18,7 @@ function ProviderRow({
   provider: ProviderSetting;
   onRequest: (request: ProviderRequest) => Promise<void>;
 }) {
-  const { id, configured, setup, sign_in_code: code } = provider;
+  const { id, configured, install_url: installURL, sign_in_url: url } = provider;
   const input = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
   const [key, setKey] = useState('');
@@ -57,7 +54,7 @@ function ProviderRow({
     <li class="provider-setting">
       <div class="provider-setting-row">
         <span class="settings-label settings-label-inline">{id}</span>
-        {code && (
+        {url && (
           <button
             class="icon-btn provider-sign-in-cancel"
             type="button"
@@ -67,8 +64,19 @@ function ProviderRow({
             <Icon name="close" />
           </button>
         )}
-        {configured && !code && <span class="provider-setting-status">Ready</span>}
-        {setup && !configured && <span class="provider-setting-status">{setup}</span>}
+        {configured && !url && <span class="provider-setting-status">Ready</span>}
+        {installURL && (
+          <a
+            class="btn"
+            href={installURL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Install ${id}`}
+          >
+            Install
+            <Icon name="arrow-up-right" />
+          </a>
+        )}
         {provider.api_key && !editing && (
           <button
             class="btn"
@@ -79,7 +87,7 @@ function ProviderRow({
             {configured ? 'Replace key' : 'Add key'}
           </button>
         )}
-        {provider.sign_in && !code && (
+        {provider.sign_in && !url && (
           <button
             class="btn"
             type="button"
@@ -91,7 +99,19 @@ function ProviderRow({
           </button>
         )}
       </div>
-      {code && <ProviderSignIn id={id} code={code} url={provider.sign_in_url} key={code} />}
+      {url && (
+        <ProviderSignIn
+          id={id}
+          url={url}
+          code={provider.sign_in_code}
+          onReply={
+            provider.sign_in_reply
+              ? (reply) => void run({ op: 'reply_sign_in', provider: id, code: reply })
+              : undefined
+          }
+          key={url}
+        />
+      )}
       {editing && (
         <form class="provider-setting-form" onSubmit={save}>
           <input
@@ -124,48 +144,42 @@ export function ProviderSettings() {
   const store = useStore();
   const [providers, setProviders] = useState<ProviderSetting[]>([]);
   const [error, setError] = useState('');
-  const refreshChat = useCallback(
-    () =>
-      store.endpoints.providers().then(
-        (data) => store.runtime.applyProviders(data),
-        () => undefined,
-      ),
+  const request = useCallback(
+    async (body: ProviderRequest) => {
+      setProviders(await requestProviderSettings(store.api, body));
+      setError('');
+    },
     [store],
   );
-  const request = async (body: ProviderRequest) => {
-    setProviders(await requestProviderSettings(store.api, body));
-    if (body.op === 'update') await refreshChat();
-  };
+  const reload = useCallback(() => request({ op: 'read' }).catch(() => undefined), [request]);
   useEffect(() => {
-    requestProviderSettings(store.api, { op: 'read' }).then(setProviders, (cause) =>
-      setError(errorMessage(cause)),
-    );
-  }, [store]);
-  const pending = pendingSignIns(providers);
+    request({ op: 'read' }).catch((cause) => setError(errorMessage(cause)));
+    window.addEventListener('focus', reload);
+    return () => {
+      window.removeEventListener('focus', reload);
+      void store.endpoints.providers().then(
+        (data) => store.runtime.applyProviders(data),
+        () => undefined,
+      );
+    };
+  }, [reload, request, store]);
+  const pending = providers.some(({ sign_in_url: url }) => url);
   useEffect(() => {
     if (!pending) return;
     let current = true;
     let timer: number;
-    const poll = async () => {
-      const loaded = await requestProviderSettings(store.api, { op: 'read' }).catch(
-        () => undefined,
-      );
-      if (!current) return;
-      if (loaded) {
-        setProviders(loaded);
-        if (pendingSignIns(loaded) !== pending) void refreshChat();
-      }
-      schedule();
-    };
     const schedule = () => {
-      timer = window.setTimeout(() => void poll(), signInPollMS);
+      timer = window.setTimeout(
+        () => void reload().then(() => current && schedule()),
+        signInPollMS,
+      );
     };
     schedule();
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [pending, refreshChat, store]);
+  }, [pending, reload]);
   return (
     <div class="settings-panel-body">
       {error && (

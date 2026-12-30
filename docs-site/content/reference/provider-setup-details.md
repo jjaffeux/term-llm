@@ -641,6 +641,8 @@ term-llm ask --provider vibe-bin "Explain this code"
 term-llm serve web --provider vibe-bin
 ```
 
+In the web UI, **Settings → Providers** can run the sign-in instead, from any browser.
+
 term-llm does not read or copy Vibe's credential files; `vibe-acp` can reuse sign-ins stored in Vibe's OS keyring. An inherited `MISTRAL_API_KEY` is removed from the subprocess environment so it cannot silently override the CLI sign-in. If your Vibe sign-in was saved in `$VIBE_HOME/.env` (or `~/.vibe/.env`) because no OS keyring was available, it is **not imported**: configure that credential explicitly under `providers.<name>.env.MISTRAL_API_KEY`. Billing and quota follow the supplied credential; it may be the same credential used by your interactive Vibe CLI, not necessarily a separately billed API key.
 
 Model names are the Vibe aliases offered to your account; `term-llm models --provider vibe-bin` lists the live catalog, such as `vibe-bin:mistral-large-4-0` (the default), `vibe-bin:mistral-medium-latest`, `vibe-bin:zai-glm-5-3`, or `vibe-bin:zai-glm-5-3-flash`. An alias Vibe does not offer fails with the list it does offer. The model is chosen per process through `VIBE_ACTIVE_MODEL`, so it does not change the default model of your interactive `vibe` CLI. Vibe's default per-model thinking level is used; settings from your interactive Vibe configuration are not imported.
