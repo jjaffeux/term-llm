@@ -711,7 +711,7 @@ export class RunEngine {
     const composerDraftId = this.composer.storageId();
     const composerDraftRev = this.composer.draftRevision();
     const attachments = options.contentParts ? [] : [...this.composer.attachments.value];
-    const inputText = options.inputText ?? withImageComments(promptContent, attachments);
+    const inputText = withImageComments(options.inputText ?? promptContent, attachments);
     const content = options.displayContent ?? inputText;
     if (
       (!inputText && !attachments.length && !options.contentParts?.length) ||

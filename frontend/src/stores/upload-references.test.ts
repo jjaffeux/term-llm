@@ -47,6 +47,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('includes image comments with the explicit prompt of a persistent turn', async () => {
+  const store = storeWithRefs();
+  store.endpoints.uploadAttachment = vi.fn(async () => result(0));
+  store.endpoints.createResponse = vi.fn(async () => new Response('rejected', { status: 400 }));
+  try {
+    store.prompt.value = '/persistent investigate';
+    store.composer.addAttachments([image(0)], {
+      comments: [{ id: 'c', x: 0.5, y: 0.25, text: 'Check here' }],
+    });
+    await vi.waitFor(() => expect(store.attachments.value[0].status).toBe('ready'));
+    await store.send({ persistent: true, inputText: 'investigate' });
+    expect(vi.mocked(store.endpoints.createResponse).mock.calls[0][0]).toHaveProperty(
+      'input.0.content',
+      [
+        { type: 'input_upload', upload_id: uploadID(0) },
+        {
+          type: 'input_text',
+          text: 'investigate\n\nComments on image 1, positions from its top left:\n\n1. (x: 50%, y: 25%) Check here',
+        },
+      ],
+    );
+  } finally {
+    store.dispose();
+  }
+});
+
 it.each([
   ['legacy', 'send'],
   ['legacy', 'steer'],

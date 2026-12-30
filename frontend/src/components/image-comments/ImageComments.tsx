@@ -125,10 +125,7 @@ export function ImageComments({
     }
   };
   const leave = (then: () => void) => {
-    if (busy) {
-      sending.current?.abort();
-      then();
-    } else void finish(then);
+    if (!busy) void finish(then);
   };
 
   useImperativeHandle(handle, () => ({
@@ -228,11 +225,13 @@ export function ImageComments({
       />
       <div class="lightbox-toolbar image-comment-bar">
         <span class="image-comment-status" role="status">
-          {leaving
-            ? `Discard ${count === 1 ? 'this comment' : `these ${count} comments`}?`
-            : count
-              ? ''
-              : 'Click on the image to add comments'}
+          {busy
+            ? 'Saving comments…'
+            : leaving
+              ? `Discard ${count === 1 ? 'this comment' : `these ${count} comments`}?`
+              : count
+                ? ''
+                : 'Click on the image to add comments'}
         </span>
         {leaving ? (
           <>
@@ -273,6 +272,7 @@ export function ImageComments({
               type="button"
               class="lightbox-btn"
               aria-label="Stop commenting"
+              disabled={busy}
               onClick={() => leave(onExit)}
             >
               <Icon class="glyph-icon" name="close" />

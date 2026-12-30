@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreContext } from '../../app/context';
 import { withImageComments } from '../../domain/image-comments';
 import { AppStore } from '../../stores/app-store';
+import { deferred } from '../../stores/store-test-fixtures';
 import { Lightbox } from '../Lightbox';
 import { openMediaGallery } from '../transcript-media';
 
@@ -167,6 +168,25 @@ describe('image comments', () => {
     await waitFor(() => expect(pins()).toHaveLength(1));
     fireEvent.click(button('Close'));
     await waitFor(() => expect(store.lightbox.value).toBeNull());
+    expect(store.send).not.toHaveBeenCalled();
+  });
+
+  it('finishes adding comments if the viewer is closed during a slow fetch', async () => {
+    const image = deferred<Response>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => image.promise),
+    );
+    const store = await open({ draft: false });
+    fakeUploads(store);
+    tap(300, 150);
+    write('Crop here');
+    fireEvent.click(button('Add to message'));
+    fireEvent.click(button('Close'));
+    expect(store.lightbox.value).not.toBeNull();
+    image.resolve(new Response('png', { headers: { 'Content-Type': 'image/png' } }));
+    await waitFor(() => expect(store.lightbox.value).toBeNull());
+    expect(store.attachments.value).toMatchObject([{ comments: [{ text: 'Crop here' }] }]);
     expect(store.send).not.toHaveBeenCalled();
   });
 
