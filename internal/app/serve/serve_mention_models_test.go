@@ -30,6 +30,7 @@ func TestMentionSearchAuthenticatedModelOnlyUsesFullUTF16Span(t *testing.T) {
 		worktreeRootFn:  func() (string, error) { t.Fatal("model search attempted file lookup"); return "", nil },
 		modelsProviders: map[string]core.Provider{"claude-bin": mockprovider.NewMockProvider("claude-bin")},
 	}
+	s.providerCreds.Detect = func(name string) bool { return name == "claude-bin" }
 	s.cfgRef.Providers["claude-bin"] = config.ProviderConfig{Model: "opus"}
 	s.setCachedModelsForProvider("claude-bin", []core.ModelInfo{{ID: "opus", ReasoningEfforts: []string{"medium"}, DefaultReasoningEffort: "medium"}})
 	text := "😀 pick @m:opustail now"
