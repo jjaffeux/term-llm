@@ -48,15 +48,6 @@ func defaultBinaries() []BinarySpec {
 	)
 }
 
-// providerBinaries maps provider types that shell out to their CLI.
-var providerBinaries = map[config.ProviderType]string{
-	config.ProviderTypeClaudeBin: "claude",
-	config.ProviderTypeGrokBin:   "grok",
-	config.ProviderTypeCursorBin: "cursor-agent",
-	config.ProviderTypeAgyBin:    "agy",
-	config.ProviderTypeVibeBin:   "vibe-acp",
-}
-
 // Run implements Check.
 func (c *BinaryCheck) Run(ctx context.Context) []Finding {
 	specs := c.Binaries
@@ -113,8 +104,9 @@ func configuredProviderBinaries(cfg *config.Config) []BinarySpec {
 	seen := map[string]bool{}
 	var specs []BinarySpec
 	for _, name := range names {
-		binary, ok := providerBinaries[config.InferProviderType(name, cfg.Providers[name].Type)]
-		if !ok || seen[binary] {
+		spec, _ := config.BuiltinProviderOfType(config.InferProviderType(name, cfg.Providers[name].Type))
+		binary := spec.Command
+		if binary == "" || seen[binary] {
 			continue
 		}
 		seen[binary] = true

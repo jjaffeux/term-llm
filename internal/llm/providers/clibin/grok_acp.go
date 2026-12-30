@@ -992,7 +992,7 @@ func (p *GrokBinProvider) startGrokACPProcess(ctx context.Context, req core.Requ
 		return nil, &UserFacingProviderError{Summary: "Grok CLI is not logged in", Detail: "Run `grok login` and try again."}
 	}
 	authMeta, _ := json.Marshal(map[string]any{"headless": true})
-	if err := process.client.Authenticate(handshakeCtx, acp.AuthenticateRequest{MethodID: methodID, Meta: authMeta}); err != nil {
+	if _, err := process.client.Authenticate(handshakeCtx, acp.AuthenticateRequest{MethodID: methodID, Meta: authMeta}); err != nil {
 		return nil, p.classifyGrokACPError(fmt.Errorf("authenticate Grok ACP: %w", err), process)
 	}
 

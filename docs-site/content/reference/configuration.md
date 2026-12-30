@@ -1258,7 +1258,7 @@ embed:
 
 HTTP integrations support configurable API roots, including nested gateway path prefixes. See the [HTTP endpoint audit and precedence rules](/reference/http-api-endpoints/) for feature overrides, ancillary environment settings, and authentication/download boundaries.
 
-Each feature block can hold provider-specific credentials and defaults. The image, audio, music, transcription, and embedding providers are independent of the main text provider. In the web UI, **Settings → Providers** saves `providers.<name>.api_key` and signs in to ChatGPT, GitHub Copilot and Grok. `image.provider` also accepts a named `providers` entry with `type: openai_compatible`, an API `base_url`, and a `model`; see [local image providers](/guides/image-generation/#openai-compatible-servers).
+Each feature block can hold provider-specific credentials and defaults. The image, audio, music, transcription, and embedding providers are independent of the main text provider. In the web UI, **Settings → Providers** saves `providers.<name>.api_key` and signs in to ChatGPT, GitHub Copilot and Grok. For `agy-bin`, `grok-bin` and `vibe-bin` it runs the installed CLI's own login on the server; a missing CLI gets a link to its official setup. `image.provider` also accepts a named `providers` entry with `type: openai_compatible`, an API `base_url`, and a `model`; see [local image providers](/guides/image-generation/#openai-compatible-servers).
 
 For embeddings, `embed.provider` also accepts a name from `embed.providers`. Each `embed.providers.<name>` entry takes `type` (`openai_compatible`), `base_url`, `api_key`, `model` and `headers`; see [self-hosted embeddings](/guides/text-embeddings/#self-hosted-and-other-openai-compatible-servers).
 

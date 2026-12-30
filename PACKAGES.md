@@ -25,6 +25,7 @@ One line per root-module package, generated from package doc comments by `make d
 - `internal/app/ask` — implements the `term-llm ask` command: prompt input, model execution and persistence.
 - `internal/app/auth` — implements `term-llm auth` login, status and logout for OAuth providers.
 - `internal/app/chat` — runs the interactive `term-llm chat` TUI: orchestration, sessions, handover and reload.
+- `internal/app/clilogin` — runs a companion CLI's own login so it can be completed from a browser.
 - `internal/app/configedit` — checks config set edits that could lose settings or change unrelated ones.
 - `internal/app/extensions` — implements `term-llm extensions`: installing, updating, rolling back, removing and listing web extensions.
 - `internal/app/image` — implements image operation validation and request preparation.

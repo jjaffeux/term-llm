@@ -2,7 +2,6 @@ package llm
 
 import (
 	"os"
-	"os/exec"
 	"sync"
 	"time"
 
@@ -23,7 +22,7 @@ import (
 // CLI. Personal agy profiles only check PATH, never the credential store.
 func ProviderHasLocalCredentials(name string) bool {
 	spec, ok := providerspec.Lookup(name)
-	if !ok {
+	if !ok || !spec.CommandInstalled() {
 		return false
 	}
 	probe := availabilityProbes[spec.Availability]
@@ -35,10 +34,7 @@ func ProviderHasLocalCredentials(name string) bool {
 var availabilityProbes = map[providerspec.Availability]func() bool{
 	// Claude Code keeps its login in the macOS keychain or its own config;
 	// an installed CLI is the cheap, reliable signal.
-	providerspec.AvailabilityClaude: func() bool {
-		_, err := exec.LookPath("claude")
-		return err == nil
-	},
+	providerspec.AvailabilityClaude:  installedIsEnough,
 	providerspec.AvailabilityChatGPT: credentials.ChatGPTCredentialsExist,
 	providerspec.AvailabilityGrok:    credentials.GrokCredentialsExist,
 	providerspec.AvailabilityCopilot: credentials.CopilotCredentialsExist,
@@ -48,14 +44,13 @@ var availabilityProbes = map[providerspec.Availability]func() bool{
 		return path != "" && err == nil
 	},
 	providerspec.AvailabilityCursorBin: clibin.CursorBinHasCredentials,
-	providerspec.AvailabilityAgyBin:    func() bool { _, err := exec.LookPath("agy"); return err == nil },
+	providerspec.AvailabilityAgyBin:    installedIsEnough,
 	// Vibe keeps its sign-in in its own home or the OS keyring; term-llm does
 	// not inspect it, so an installed vibe-acp is the signal.
-	providerspec.AvailabilityVibeBin: func() bool {
-		_, err := exec.LookPath("vibe-acp")
-		return err == nil
-	},
+	providerspec.AvailabilityVibeBin: installedIsEnough,
 }
+
+func installedIsEnough() bool { return true }
 
 // ProviderSelectable reports whether name may be offered for selection (for
 // example in --provider completion) without running local login probes:
@@ -106,7 +101,9 @@ func (c *ProviderCredentialCache) hasLocked(cfg *config.Config, name string) boo
 		detect = ProviderHasLocalCredentials
 	}
 	value := detect(name)
-	c.values[name] = value
+	if spec, ok := providerspec.Lookup(name); value || !ok || spec.CommandInstalled() {
+		c.values[name] = value
+	}
 	return value
 }
 

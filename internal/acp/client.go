@@ -17,8 +17,10 @@ func (c *Client) Initialize(ctx context.Context, request InitializeRequest) (Ini
 	return response, err
 }
 
-func (c *Client) Authenticate(ctx context.Context, request AuthenticateRequest) error {
-	return c.conn.Call(ctx, "authenticate", request, &struct{}{})
+func (c *Client) Authenticate(ctx context.Context, request AuthenticateRequest) (AuthenticateResponse, error) {
+	var response AuthenticateResponse
+	err := c.conn.Call(ctx, "authenticate", request, &response)
+	return response, err
 }
 
 func (c *Client) NewSession(ctx context.Context, request NewSessionRequest) (NewSessionResponse, error) {

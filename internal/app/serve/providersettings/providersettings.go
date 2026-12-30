@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/term-llm/term-llm/internal/app/clilogin"
 	"github.com/term-llm/term-llm/internal/app/providers"
 	"github.com/term-llm/term-llm/internal/app/proxy/deviceflow"
 	"github.com/term-llm/term-llm/internal/app/runtime"
@@ -18,17 +19,21 @@ import (
 	"github.com/term-llm/term-llm/internal/llm"
 )
 
-const maxRequestBytes = 64 << 10
+const (
+	maxRequestBytes   = 64 << 10
+	replacedByGrokBin = "cursor-bin"
+)
 
 type Provider struct {
-	ID         string `json:"id"`
-	APIKey     bool   `json:"api_key"`
-	Configured bool   `json:"configured"`
-	Setup      string `json:"setup,omitempty"`
-	SignIn     bool   `json:"sign_in"`
-	SignInURL  string `json:"sign_in_url,omitempty"`
-	SignInCode string `json:"sign_in_code,omitempty"`
-	Error      string `json:"error,omitempty"`
+	ID          string `json:"id"`
+	APIKey      bool   `json:"api_key"`
+	Configured  bool   `json:"configured"`
+	InstallURL  string `json:"install_url,omitempty"`
+	SignIn      bool   `json:"sign_in"`
+	SignInURL   string `json:"sign_in_url,omitempty"`
+	SignInCode  string `json:"sign_in_code,omitempty"`
+	SignInReply bool   `json:"sign_in_reply"`
+	Error       string `json:"error,omitempty"`
 }
 
 type Status struct {
@@ -39,6 +44,7 @@ type Request struct {
 	Op       string `json:"op"`
 	Provider string `json:"provider,omitempty"`
 	APIKey   string `json:"api_key,omitempty"`
+	Code     string `json:"code,omitempty"`
 }
 
 type Handler struct {
@@ -94,6 +100,14 @@ func (h *Handler) apply(ctx context.Context, req Request) (int, error) {
 		if err := h.beginSignIn(ctx, req.Provider); err != nil {
 			return http.StatusBadGateway, err
 		}
+	case "reply_sign_in":
+		code := strings.TrimSpace(req.Code)
+		if code == "" || strings.ContainsAny(code, "\r\n") {
+			return http.StatusBadRequest, errors.New("sign-in code is required")
+		}
+		if err := h.replyToSignIn(req.Provider, code); err != nil {
+			return http.StatusConflict, err
+		}
 	case "cancel_sign_in":
 		h.cancelSignIn(req.Provider)
 	default:
@@ -120,18 +134,22 @@ func Read(cfg *config.Config) []Provider {
 		}
 		entry := cfg.Providers[id]
 		_, device := deviceSignIns[id]
+		installed := spec.CommandInstalled()
 		p := Provider{
 			ID:         id,
 			APIKey:     providers.TakesKey(id, entry),
-			Configured: providers.Ready(cfg, id, signedIn),
-			SignIn:     device && !providers.Proxied(entry),
+			Configured: installed && providers.Ready(cfg, id, signedIn),
+			SignIn:     (device || clilogin.Supports(id)) && installed && !providers.Proxied(entry),
 		}
-		if providers.SignsIn(spec) && !p.SignIn {
-			p.Setup = strings.ToUpper(spec.Setup[:1]) + spec.Setup[1:]
+		if !installed {
+			p.InstallURL = spec.InstallURL
 		}
 		listed = append(listed, p)
 	}
 	for _, spec := range config.BuiltinProviders() {
+		if spec.Name == replacedByGrokBin {
+			continue
+		}
 		if spec.RequiresAPIKey() || providers.SignsIn(spec) || cfg.ProviderDeclared(spec.Name) {
 			add(spec.Name, spec)
 		}

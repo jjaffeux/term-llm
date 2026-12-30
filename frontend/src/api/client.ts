@@ -361,13 +361,13 @@ export class APIClient {
   post<T>(
     path: string,
     body: unknown,
-    policy: FetchPolicy = 'mutation',
+    policyOrControls: FetchPolicy | RequestControls = 'mutation',
     headers?: HeadersInit,
   ): Promise<T> {
     return this.json<T>(
       path,
       { method: 'POST', headers, body: body instanceof FormData ? body : JSON.stringify(body) },
-      policy,
+      policyOrControls,
     );
   }
   patch<T>(path: string, body: unknown): Promise<T> {

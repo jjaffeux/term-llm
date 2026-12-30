@@ -25,24 +25,28 @@ function setup(server: { key?: string; fail?: string } = {}) {
           id: 'grok-bin',
           api_key: false,
           configured: false,
-          setup: 'Install the Grok Build CLI and log in',
+          sign_in: false,
+          install_url: 'https://docs.x.ai/build/overview#install',
         },
         { id: 'openai', api_key: true, configured: Boolean(server.key) },
       ],
     } as never;
   });
   vi.spyOn(store.endpoints, 'providers').mockResolvedValue({ data: [{ name: 'openai' }] });
-  render(
+  const { unmount } = render(
     <StoreContext.Provider value={store}>
       <ProviderSettings />
     </StoreContext.Provider>,
   );
-  return { store, server };
+  return { store, server, unmount };
 }
 
-it('saves a key and offers the provider for chat', async () => {
-  const { store, server } = setup();
-  expect(await screen.findByText('Install the Grok Build CLI and log in')).toBeVisible();
+it('saves a key and offers the provider for chat once settings close', async () => {
+  const { store, server, unmount } = setup();
+  expect(await screen.findByRole('link', { name: 'Install grok-bin' })).toHaveAttribute(
+    'href',
+    'https://docs.x.ai/build/overview#install',
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Add openai key' }));
   const input = screen.getByLabelText('openai API key');
   expect(input).toHaveFocus();
@@ -51,6 +55,7 @@ it('saves a key and offers the provider for chat', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByRole('button', { name: 'Replace openai key' })).toBeVisible();
   expect(server.key).toBe('key');
+  unmount();
   await waitFor(() => expect(store.providers.value.map(({ id }) => id)).toEqual(['openai']));
 });
 
@@ -88,9 +93,7 @@ it('signs in with a code and follows the approval', async () => {
         ],
       } as never;
     });
-    const providers = vi
-      .spyOn(store.endpoints, 'providers')
-      .mockResolvedValue({ data: [{ name: 'copilot' }] });
+    vi.spyOn(store.endpoints, 'providers').mockResolvedValue({ data: [] });
     render(
       <StoreContext.Provider value={store}>
         <ProviderSettings />
@@ -125,13 +128,56 @@ it('signs in with a code and follows the approval', async () => {
 
     await start();
     expect(screen.queryByRole('alert')).toBeNull();
-    providers.mockClear();
     state = 'in';
     await settle(2000);
     expect(screen.getByRole('button', { name: 'Sign in again to copilot' })).toBeVisible();
-    expect(providers).toHaveBeenCalledOnce();
-    expect(store.providers.value.map(({ id }) => id)).toEqual(['copilot']);
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('offers sign-in once the tool is installed and sends back the code', async () => {
+  const store = new AppStore(testConfig);
+  let state: 'missing' | 'installed' | 'pending' = 'missing';
+  const post = vi.spyOn(store.api, 'post').mockImplementation(async (_path, body) => {
+    if ((body as { op: string }).op === 'sign_in') state = 'pending';
+    return {
+      providers: [
+        {
+          id: 'agy-bin',
+          api_key: false,
+          configured: state !== 'missing',
+          sign_in: state !== 'missing',
+          ...(state === 'missing' && { install_url: 'https://antigravity.google/docs' }),
+          ...(state === 'pending' && {
+            sign_in_url: 'https://accounts.google.com/auth',
+            sign_in_reply: true,
+          }),
+        },
+      ],
+    } as never;
+  });
+  vi.spyOn(store.endpoints, 'providers').mockResolvedValue({ data: [] });
+  render(
+    <StoreContext.Provider value={store}>
+      <ProviderSettings />
+    </StoreContext.Provider>,
+  );
+  expect(await screen.findByRole('link', { name: 'Install agy-bin' })).toBeVisible();
+  state = 'installed';
+  fireEvent.focus(window);
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in again to agy-bin' }));
+  expect(await screen.findByRole('link', { name: 'Continue on Google' })).toHaveAttribute(
+    'href',
+    'https://accounts.google.com/auth',
+  );
+  expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
+  fireEvent.input(screen.getByLabelText('Code from Google'), { target: { value: ' 4/code ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+  expect(post.mock.lastCall?.[1]).toEqual({
+    op: 'reply_sign_in',
+    provider: 'agy-bin',
+    code: '4/code',
+  });
+  expect(await screen.findByRole('link', { name: 'Waiting for Google…' })).toBeVisible();
 });

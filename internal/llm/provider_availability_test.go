@@ -80,6 +80,23 @@ func TestProviderCompletionsOmitGatedProxyBindings(t *testing.T) {
 	}
 }
 
+func TestProviderCredentialCache_NoticesANewlyInstalledCLI(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	var cache ProviderCredentialCache
+	if cache.HasForConfig(&config.Config{}, "claude-bin") {
+		t.Fatal("missing CLI reported as available")
+	}
+	name := "claude"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	must.NoErr(t, os.WriteFile(filepath.Join(bin, name), nil, 0o700))
+	if !cache.HasForConfig(&config.Config{}, "claude-bin") {
+		t.Fatal("installed CLI not noticed")
+	}
+}
+
 func TestProviderCredentialCache_ReusesProbesUntilTTL(t *testing.T) {
 	now := time.Unix(1_000, 0)
 	calls := 0

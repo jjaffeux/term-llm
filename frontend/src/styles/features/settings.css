@@ -231,13 +231,28 @@
   background: var(--bg-accent);
 }
 
-.provider-sign-in > .btn {
+.provider-setting a.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-width: 14rem;
   text-decoration: none;
+}
+
+.provider-sign-in > .btn {
+  min-width: 14rem;
+}
+
+.provider-sign-in-reply {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 24rem;
+}
+
+.provider-sign-in-reply input {
+  flex: 1;
+  min-width: 0;
 }
 
 .provider-sign-in-code {
