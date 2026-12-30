@@ -53,6 +53,7 @@ type ChatGPTProvider struct {
 }
 
 type ChatGPTProviderOptions struct {
+	Account          string
 	BaseURL          string
 	UseWebSocket     bool
 	ServiceTier      string
@@ -66,10 +67,10 @@ type ChatGPTProviderOptions struct {
 // or return ErrSignInRequired when opts.NoLogin is set.
 func NewChatGPTProviderWithOptions(model string, opts ChatGPTProviderOptions) (*ChatGPTProvider, error) {
 	// Try to load existing credentials
-	creds, err := credentials.GetChatGPTCredentialsForEndpoint(opts.BaseURL)
+	creds, err := credentials.GetChatGPTAccountForEndpoint(opts.Account, opts.BaseURL)
 	if err != nil {
 		// No credentials - prompt user to authenticate
-		creds, err = login(opts.NoLogin, PromptForChatGPTAuth)
+		creds, err = login(opts.NoLogin, opts.Account, PromptForChatGPTAuth)
 		if err != nil {
 			return nil, err
 		}
@@ -84,7 +85,7 @@ func NewChatGPTProviderWithOptions(model string, opts ChatGPTProviderOptions) (*
 			if !opts.NoLogin && !runtimeoutput.Active() {
 				fmt.Fprintln(os.Stderr, "Token refresh failed. Re-authentication required.")
 			}
-			creds, err = login(opts.NoLogin, PromptForChatGPTAuth)
+			creds, err = login(opts.NoLogin, opts.Account, PromptForChatGPTAuth)
 			if err != nil {
 				return nil, err
 			}

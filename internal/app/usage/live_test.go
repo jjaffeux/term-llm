@@ -463,3 +463,25 @@ func TestLiveFetcherClaudeBinAliasReadsObservationForItsProxyRoute(t *testing.T)
 		t.Fatalf("report=%+v err=%v", report, err)
 	}
 }
+
+func TestLiveReportClaudeBinUsesTheProvidersOwnToken(t *testing.T) {
+	installFakeClaudeUsage(t, `{"rate_limits_available":false}`)
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "default-token")
+	stubObservedClaudeRateLimits(t, func(_ string, env []string) (clibin.ClaudeRateLimits, bool) {
+		tokens := slices.DeleteFunc(slices.Clone(env), func(v string) bool { return !strings.HasPrefix(v, "CLAUDE_CODE_OAUTH_TOKEN=") })
+		if !slices.Equal(tokens, []string{"CLAUDE_CODE_OAUTH_TOKEN=own-token"}) {
+			t.Fatalf("tokens = %v", tokens)
+		}
+		return clibin.ClaudeRateLimits{ObservedAt: time.Now(), Windows: map[string]clibin.ClaudeRateLimitWindow{
+			"five_hour": {Utilization: 0.4, ResetsAt: time.Now().Add(time.Hour)},
+		}}, true
+	})
+	cfg := &config.Config{Providers: map[string]config.ProviderConfig{
+		"work": {Type: config.ProviderTypeClaudeBin, Env: map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "own-token"}},
+	}}
+	report, err := LiveReportWithConfig(context.Background(), cfg, "work")
+	must.NoErr(t, err)
+	if len(report.Limits) != 1 || report.Limits[0].PrimaryWindow.UsedPercent != 40 {
+		t.Fatalf("report = %+v", report)
+	}
+}

@@ -5,7 +5,7 @@ import (
 	"os/exec"
 )
 
-func VibeLoginCommand(ctx context.Context) (*exec.Cmd, error) {
+func VibeAccountCommand(ctx context.Context) (*exec.Cmd, error) {
 	cwd, err := vibeNeutralCWD()
 	if err != nil {
 		return nil, err

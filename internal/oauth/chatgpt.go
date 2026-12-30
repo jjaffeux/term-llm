@@ -248,23 +248,30 @@ func RefreshToken(refreshToken string) (*ChatGPTTokenResponse, error) {
 	return &tokenResp, nil
 }
 
-// extractAccountIDFromJWT extracts the ChatGPT account ID from a JWT token
-func extractAccountIDFromJWT(token string) string {
+func jwtPayload(token string) []byte {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
-		return ""
+		return nil
 	}
-
-	// Decode the payload (middle part)
 	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
-		// Try standard base64 with padding
-		payload, err = base64.StdEncoding.DecodeString(parts[1])
-		if err != nil {
-			return ""
-		}
+		payload, _ = base64.StdEncoding.DecodeString(parts[1])
 	}
+	return payload
+}
 
+func ChatGPTEmail(accessToken string) string {
+	var claims struct {
+		Profile struct {
+			Email string `json:"email"`
+		} `json:"https://api.openai.com/profile"`
+	}
+	_ = json.Unmarshal(jwtPayload(accessToken), &claims)
+	return claims.Profile.Email
+}
+
+// extractAccountIDFromJWT extracts the ChatGPT account ID from a JWT token
+func extractAccountIDFromJWT(token string) string {
 	var claims struct {
 		ChatGPTAccountID string `json:"chatgpt_account_id"`
 		Auth             *struct {
@@ -275,7 +282,7 @@ func extractAccountIDFromJWT(token string) string {
 		} `json:"organizations"`
 	}
 
-	if err := json.Unmarshal(payload, &claims); err != nil {
+	if err := json.Unmarshal(jwtPayload(token), &claims); err != nil {
 		return ""
 	}
 

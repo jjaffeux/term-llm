@@ -100,10 +100,6 @@
     margin-left: auto;
   }
 
-  .header-controls-row .chip-trigger:not(.header-action, .narrow-header-action) {
-    line-height: 1.1;
-  }
-
   .mobile-menu {
     display: inline-flex;
     width: 33px;
@@ -114,34 +110,8 @@
     flex: 0 0 auto;
   }
 
-  .header-stats {
-    font-size: 0.78rem;
-    min-width: 0;
-    flex-shrink: 1;
-  }
-
   .header-context-actions {
     font-size: 0.78rem;
-  }
-
-  .header-controls-row .chip-trigger:not(.header-action, .narrow-header-action) {
-    padding-left: 0;
-    padding-right: 0;
-    border-radius: 0;
-  }
-
-  .header-controls-row .chip-trigger:not(.header-action, .narrow-header-action):hover,
-  .header-controls-row .chip-trigger:not(.header-action, .narrow-header-action):focus-visible,
-  .header-controls-row
-    .chip-trigger:not(.header-action, .narrow-header-action)[aria-expanded='true'] {
-    background: transparent;
-  }
-
-  .model-picker {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: nowrap;
-    min-width: 0;
   }
 
   .chat-scroll {

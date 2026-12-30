@@ -10,7 +10,7 @@ import (
 func ReadyForChat(cfg *config.Config, signedIn func(string) bool) []Info {
 	var ready []Info
 	for _, p := range BuildListWith(cfg, signedIn) {
-		if p.Configured && (cfg == nil || !p.IsBuiltin || p.Name == cfg.DefaultProvider || hasEndpoint(cfg.Providers[p.Name]) || Ready(cfg, p.Name, signedIn)) {
+		if p.Configured && (cfg == nil || !p.IsBuiltin && cfg.Providers[p.Name].Account == "" || p.Name == cfg.DefaultProvider || cfg.Providers[p.Name].HasEndpoint() || Ready(cfg, p.Name, signedIn)) {
 			ready = append(ready, p)
 		}
 	}
@@ -22,7 +22,7 @@ func Ready(cfg *config.Config, name string, signedIn func(string) bool) bool {
 	if Proxied(entry) {
 		return true
 	}
-	if spec, ok := config.BuiltinProvider(name); ok && SignsIn(spec) {
+	if spec, ok := config.BuiltinProvider(name); entry.Account != "" || ok && SignsIn(spec) {
 		return signedIn(name)
 	}
 	if !TakesKey(name, entry) {
@@ -48,8 +48,4 @@ func SignsIn(spec config.ProviderSpec) bool {
 func Proxied(entry config.ProviderConfig) bool {
 	_, ok := proxyclient.Lookup(entry.BaseURL)
 	return ok || entry.ProxyBinding != ""
-}
-
-func hasEndpoint(entry config.ProviderConfig) bool {
-	return entry.URL != "" || entry.BaseURL != ""
 }

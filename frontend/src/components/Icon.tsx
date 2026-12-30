@@ -14,6 +14,7 @@ export type IconName =
   | 'arrow-up'
   | 'arrow-up-right'
   | 'bot'
+  | 'bolt'
   | 'branch'
   | 'camera'
   | 'check'

@@ -222,6 +222,7 @@ export class AppStore {
   readonly widgets: Signal<Widget[]>;
   readonly hubAgents: Signal<HubAgent[]>;
   readonly modal = signal<Modal>('');
+  readonly settingsTab = signal('interface');
   readonly shareTarget = signal<ShareTarget | null>(null);
   readonly filePreviewTarget = signal<FilePreviewTarget | null>(null);
   readonly toasts: Signal<Toast[]>;

@@ -17,7 +17,8 @@ import { Markdown } from './Markdown';
 import { Modals, preloadDeferredModals } from './Modals';
 import { Sidebar } from './Sidebar';
 import { LONG_PRESS_MS } from './useReorderableList';
-import { Header, RuntimeSettings } from './Header';
+import { Header } from './Header';
+import { RuntimePicker, RuntimeSettings } from './RuntimePicker';
 import { LazyProjectMenu } from './HeaderBreadcrumb';
 import { DiffSidebar, PlanSurface } from './Panels';
 import { preloadCompanionPanels } from './CompanionPanels';
@@ -1162,18 +1163,6 @@ describe('Preact-owned chat surfaces', () => {
     },
   );
 
-  it('keeps MCP management available when no servers are enabled', async () => {
-    const store = createStore();
-    render(
-      <StoreContext.Provider value={store}>
-        <Header />
-      </StoreContext.Provider>,
-    );
-    await userEvent.click(screen.getByRole('button', { name: /^Runtime settings:/ }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('None enabled');
-    expect(screen.getByRole('button', { name: 'Manage MCP servers' })).toHaveTextContent('Manage');
-  });
-
   it.each([true, false])('sets the browser title with projectsEnabled=%s', async (enabled) => {
     const store = createStore({ title: 'Brand' });
     store.startupDone.value = true;
@@ -1191,38 +1180,6 @@ describe('Preact-owned chat surfaces', () => {
     await waitFor(() =>
       expect(document.title).toBe(enabled ? 'Test · Renamed · Brand' : 'Test · Brand'),
     );
-  });
-
-  it('shows the MCP count for a new chat before a session exists', async () => {
-    const store = createStore();
-    store.sessions.value = [];
-    store.activeSessionId.value = '';
-    store.draftActive.value = true;
-    store.mcp.value = {
-      ownerId: store.composer.runtimeDraftId(),
-      servers: [],
-      enabled: ['github'],
-      loading: false,
-      pending: '',
-      error: '',
-    };
-
-    render(
-      <StoreContext.Provider value={store}>
-        <Header />
-      </StoreContext.Provider>,
-    );
-
-    expect(document.querySelector('#mcpStatus')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /^Runtime settings:/ }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('github');
-    const manage = screen.getByRole('button', { name: 'Manage MCP servers' });
-    expect(manage).toHaveTextContent('1 enabled');
-    store.loadMCP = vi.fn(async () => {});
-    await userEvent.click(manage);
-    expect(store.modal.value).toBe('mcp');
-    expect(store.loadMCP).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('shows a persistent Shell return control for the active conversation', async () => {
@@ -1272,36 +1229,24 @@ describe('Preact-owned chat surfaces', () => {
     render(
       <StoreContext.Provider value={store}>
         <Header />
+        <RuntimePicker />
       </StoreContext.Provider>,
     );
     const trigger = screen.getByRole('button', { name: /^Runtime settings:/ });
     expect(trigger).toHaveAccessibleName('Runtime settings: gpt-5, medium effort');
     expect(trigger).toHaveTextContent('gpt-5');
-    const bars = trigger.querySelectorAll('svg.effort-meter rect');
-    expect(bars).toHaveLength(4);
-    bars.forEach((bar, index) => {
-      expect(bar).toHaveAttribute('width', '2');
-      expect(bar).toHaveAttribute('x', String(index * 4));
-    });
-    expect(trigger).toHaveAttribute('data-effort-level', 'medium');
+    expect(trigger).toHaveTextContent('gpt-5medium');
     await userEvent.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Runtime settings' });
     expect(dialog.tagName).toBe('DIALOG');
     expect(dialog).toHaveAttribute('open');
-    const closeRuntime = screen.getByRole('button', { name: 'Close runtime settings' });
-    expect(closeRuntime).toHaveFocus();
-    // A pointer open hides the scripted-focus ring until a key is pressed.
-    expect(dialog).toHaveAttribute('data-pointer-opened');
-    fireEvent.keyDown(dialog, { key: 'Tab' });
-    expect(dialog).not.toHaveAttribute('data-pointer-opened');
-    // Inset custom chevron instead of each browser's native select chrome.
-    expect(
-      screen.getByRole('combobox', { name: 'Provider' }).closest('.control-select'),
-    ).not.toBeNull();
-    expect(screen.getByRole('combobox', { name: 'Provider' })).not.toHaveFocus();
-    expect(screen.getByRole('combobox', { name: 'Provider' })).toHaveValue('');
-    expect(screen.getByRole('combobox', { name: 'Runtime model' })).toHaveValue('');
-    expect(screen.getByRole('combobox', { name: 'Reasoning effort' })).toHaveTextContent('high');
+    expect(dialog.querySelector('.runtime-panel')).toHaveFocus();
+    expect(within(dialog).getByRole('radio', { name: 'gpt-5' })).toBeChecked();
+    const effort = within(dialog).getByRole('slider', { name: 'Reasoning effort' });
+    expect(effort).toHaveAttribute('aria-valuetext', 'medium');
+    fireEvent.change(effort, { target: { value: '3' } });
+    expect(store.selectedEffort.value).toBe('high');
+    expect(trigger).toHaveAccessibleName('Runtime settings: gpt-5, high effort');
     expect(screen.queryByRole('button', { name: /paths/ })).not.toBeInTheDocument();
     act(() => {
       store.branchPathCount.value = 2;
@@ -1326,23 +1271,22 @@ describe('Preact-owned chat surfaces', () => {
     ];
     render(
       <StoreContext.Provider value={store}>
-        <Header />
+        <RuntimePicker />
       </StoreContext.Provider>,
     );
 
     const trigger = screen.getByRole('button', { name: /^Runtime settings:/ });
     expect(trigger).toHaveTextContent('gpt-5.6-sol');
     await userEvent.click(trigger);
-    const fast = screen.getByRole('switch', { name: 'Fast mode' });
-    expect(screen.getByText('Fast')).toHaveClass('runtime-popover-label');
-    expect(fast).toHaveAttribute('aria-checked', 'false');
-    expect(fast).toHaveAccessibleDescription('2x speed, increased usage');
-
-    await userEvent.click(fast);
+    await userEvent.click(screen.getByRole('button', { name: 'Speed: Standard' }));
+    expect(screen.getByRole('radio', { name: /^Standard/ })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: /^Ultrafast/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Fast 2x speed, increased usage' }));
 
     expect(store.runtime.preferredSpeedTier.value).toBe('priority');
-    expect(fast).toHaveAttribute('aria-checked', 'true');
-    expect(trigger.querySelector('.runtime-speed-badge')).toHaveTextContent('fast');
+    expect(screen.queryByRole('radiogroup', { name: 'Speed' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Speed: Fast' })).toHaveFocus();
+    expect(trigger.querySelectorAll('.speed-bolts svg')).toHaveLength(1);
     expect(trigger).toHaveAccessibleName('Runtime settings: gpt-5.6-sol, fast');
   });
 
@@ -1363,17 +1307,19 @@ describe('Preact-owned chat surfaces', () => {
     store.providers.value = [{ id: 'chatgpt', name: 'ChatGPT', service_tier: 'ultrafast' }];
     render(
       <StoreContext.Provider value={store}>
-        <Header />
+        <RuntimePicker />
       </StoreContext.Provider>,
     );
 
     const trigger = screen.getByRole('button', { name: 'Runtime settings: sol, fast' });
     await userEvent.click(trigger);
-    expect(screen.getByRole('radio', { name: 'Fast' })).toBeChecked();
-    await userEvent.click(screen.getByRole('radio', { name: 'Standard' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speed: Fast' }));
+    expect(screen.getByRole('radio', { name: /^Fast/ })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: /^Standard/ }));
     expect(trigger).toHaveAccessibleName('Runtime settings: sol');
     expect(createStore().runtime.preferredSpeedTier.value).toBe('');
-    await userEvent.click(screen.getByRole('radio', { name: 'Fast' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speed: Standard' }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Fast/ }));
     expect(trigger).toHaveAccessibleName('Runtime settings: sol, fast');
   });
 
@@ -1396,46 +1342,45 @@ describe('Preact-owned chat surfaces', () => {
     ];
     render(
       <StoreContext.Provider value={store}>
-        <Header />
+        <RuntimePicker />
       </StoreContext.Provider>,
     );
 
     const user = userEvent.setup();
     const trigger = screen.getByRole('button', { name: /^Runtime settings:/ });
     await user.click(trigger);
-    expect(screen.getByRole('radiogroup', { name: 'Speed' })).toHaveAccessibleDescription(
-      'Normal speed and usage.',
-    );
-    const standard = screen.getByRole('radio', { name: 'Standard' });
-    standard.focus();
-    await user.keyboard('{ArrowLeft}');
-    expect(screen.getByRole('radio', { name: 'Ultrafast' })).toBeChecked();
-    expect(screen.getByRole('radiogroup', { name: 'Speed' })).toHaveAccessibleDescription(
-      'Lowest latency uses more of your plan',
-    );
-    expect(trigger.querySelector('.runtime-speed-badge')).toHaveTextContent('ultrafast');
+    screen.getByRole('button', { name: 'Speed: Standard' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(
+      screen.getByRole('radio', {
+        name: 'Ultrafast Lowest latency. Several times the normal usage.',
+      }),
+    ).toBeVisible();
+    await user.keyboard('{ArrowUp}{ArrowUp}{Enter}');
+    expect(trigger).toHaveAccessibleName('Runtime settings: Sol, fast');
+    await user.click(screen.getByRole('button', { name: 'Speed: Fast' }));
+    await user.click(screen.getByRole('radio', { name: /^Ultrafast/ }));
+    expect(trigger.querySelectorAll('.speed-bolts svg')).toHaveLength(2);
 
-    const model = screen.getByRole('combobox', { name: 'Runtime model' });
-    await user.selectOptions(model, 'astra');
+    await user.click(screen.getByRole('radio', { name: 'Astra' }));
     const fallback = "Ultrafast isn't available for astra, so speed fell back to Fast.";
     expect(await screen.findByText(fallback)).toHaveAttribute('role', 'status');
-    expect(screen.getByRole('switch', { name: 'Fast mode' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Speed: Fast' })).toBeVisible();
     expect(store.runtime.preferredSpeedTier.value).toBe('ultrafast');
-    expect(trigger.querySelector('.runtime-speed-badge')).toHaveTextContent('fast');
+    expect(trigger.querySelectorAll('.speed-bolts svg')).toHaveLength(1);
 
-    await user.click(screen.getByRole('button', { name: 'Close runtime settings' }));
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
     await user.click(trigger);
     expect(screen.queryByText(fallback)).not.toBeInTheDocument();
-    const reopenedModel = screen.getByRole('combobox', { name: 'Runtime model' });
-    await user.selectOptions(reopenedModel, 'plain');
+    await user.click(screen.getByRole('radio', { name: 'Plain' }));
     expect(
       await screen.findByText(
         "Ultrafast isn't available for plain, so speed fell back to Standard.",
       ),
     ).toBeVisible();
-    expect(trigger.querySelector('.runtime-speed-badge')).toBeNull();
-    await user.selectOptions(reopenedModel, 'sol');
-    expect(screen.getByRole('radio', { name: 'Ultrafast' })).toBeChecked();
+    expect(trigger.querySelector('.speed-bolts')).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Sol' }));
+    expect(screen.getByRole('button', { name: 'Speed: Ultrafast' })).toBeVisible();
     expect(screen.queryByText(/speed fell back/)).not.toBeInTheDocument();
   });
 
@@ -1445,13 +1390,14 @@ describe('Preact-owned chat surfaces', () => {
     store.models.value = [{ id: 'plain-model', name: 'plain-model' }];
     render(
       <StoreContext.Provider value={store}>
-        <Header />
+        <RuntimePicker />
       </StoreContext.Provider>,
     );
 
     await userEvent.click(screen.getByRole('button', { name: /^Runtime settings:/ }));
 
-    expect(screen.queryByRole('switch', { name: 'Fast mode' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Speed/ })).not.toBeInTheDocument();
   });
 
   it('shows the worktree browser for every chat attached to an available Git project', async () => {
@@ -6083,7 +6029,6 @@ describe('Preact-owned chat surfaces', () => {
     ['/agents', 'agents'],
     ['/stats', 'stats'],
     ['/inspect', 'inspect'],
-    ['/model', 'settings'],
     ['/goal', 'goal'],
   ])('handles %s locally during an idle Live call', async (command, modal) => {
     const store = createStore();
@@ -6102,6 +6047,23 @@ describe('Preact-owned chat surfaces', () => {
     expect(store.modal.value).toBe(modal);
     expect(store.liveStore.sendText).not.toHaveBeenCalled();
     expect(store.send).not.toHaveBeenCalled();
+  });
+
+  it.each(['/model', '/effort'])('opens the runtime menu for %s', async (command) => {
+    const store = createStore();
+    store.send = vi.fn(async () => undefined);
+    render(
+      <StoreContext.Provider value={store}>
+        <Composer />
+      </StoreContext.Provider>,
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), `${command}{Enter}`);
+    const menu = await screen.findByRole('dialog', { name: 'Runtime settings' });
+    expect(store.prompt.value).toBe('');
+    expect(store.modal.value).toBe('');
+    expect(store.send).not.toHaveBeenCalled();
+    fireEvent(menu, new Event('cancel', { cancelable: true }));
+    expect(screen.queryByRole('dialog', { name: 'Runtime settings' })).toBeNull();
   });
 
   it('sends typed live corrections through standard steering only', async () => {
@@ -9559,24 +9521,6 @@ describe('Preact-owned chat surfaces', () => {
     expect(screen.getByText('No matching servers')).toBeVisible();
   });
 
-  it('counts page tools in the runtime MCP row', async () => {
-    const store = createStore();
-    await withPageTools(store);
-    render(
-      <StoreContext.Provider value={store}>
-        <Header />
-      </StoreContext.Provider>,
-    );
-    expect(document.querySelector('#mcpStatus')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /^Runtime settings:/ }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('None enabled');
-    expect(screen.getByRole('button', { name: 'Manage MCP servers' })).toHaveTextContent('Manage');
-    store.setWebMCPEnabled(true);
-    const button = await screen.findByRole('button', { name: 'Manage MCP servers' });
-    expect(button).toHaveTextContent('1 enabled');
-    expect(screen.getByRole('dialog')).toHaveTextContent('Page tools');
-  });
-
   it.each(['needs_sign_in', 'signed_in'])(
     'separates MCP enablement from OAuth sign-in actions for %s',
     async (authState) => {
@@ -10781,12 +10725,9 @@ describe('Preact-owned chat surfaces', () => {
         <Modals />
       </StoreContext.Provider>,
     );
-    expect(screen.getAllByRole('tab')).toHaveLength(6);
-    expect(screen.getByRole('tab', { name: 'Model' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('tab')).toHaveLength(5);
+    expect(screen.getByRole('tab', { name: 'Interface' })).toHaveAttribute('aria-selected', 'true');
     expect(fetchExtensions).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Effort'), { target: { value: 'high' } });
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Model' }), { key: 'ArrowRight' });
-    expect(screen.getByRole('tab', { name: 'Interface' })).toHaveFocus();
     expect(screen.getByRole('checkbox', { name: 'Show widgets in sidebar' })).toBeVisible();
     const archivedToggle = screen.getByRole('checkbox', { name: 'Show archived sessions' });
     expect(archivedToggle).not.toBeChecked();
@@ -10796,17 +10737,20 @@ describe('Preact-owned chat surfaces', () => {
     expect(store.endpoints.sessions).toHaveBeenCalledWith(
       'filter=sidebar&limit=30&include_archived=1',
     );
-    expect(screen.queryByRole('combobox', { name: 'Effort' })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Interface' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Providers' })).toHaveFocus();
     fireEvent.click(screen.getByRole('tab', { name: 'Extensions' }));
     const cat = await screen.findByRole('checkbox', { name: /Composer Cat/ });
     fireEvent.click(cat);
     fireEvent.click(screen.getByRole('tab', { name: 'Connection' }));
-    expect(screen.getByLabelText('Bearer token')).toBeVisible();
+    fireEvent.input(screen.getByLabelText('Bearer token'), { target: { value: 'edited' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Extensions' }));
     expect(screen.getByRole('checkbox', { name: /Composer Cat/ })).toBeChecked();
     expect(fetchExtensions).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Extensions' }), { key: 'Home' });
-    expect(screen.getByLabelText('Effort')).toHaveValue('high');
+    expect(screen.getByRole('tab', { name: 'Interface' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('tab', { name: 'Connection' }));
+    expect(screen.getByLabelText('Bearer token')).toHaveValue('edited');
   });
 
   it('never renders a background-session interaction over the active conversation', () => {

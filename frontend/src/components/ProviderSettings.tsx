@@ -1,155 +1,38 @@
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useState } from 'preact/hooks';
 import {
   requestProviderSettings,
   type ProviderRequest,
-  type ProviderSetting,
+  type ProviderSettingsStatus,
 } from '../api/provider-settings';
 import { useStore } from '../app/context';
 import { errorMessage } from '../domain/text';
+import { AddProvider } from './AddProvider';
+import { EditProvider } from './EditProvider';
 import { Icon } from './Icon';
-import { ProviderSignIn } from './ProviderSignIn';
+import { ProviderRow } from './ProviderRow';
+import { useProviderAccounts } from './useProviderAccounts';
 
 const signInPollMS = 2000;
 
-function ProviderRow({
-  provider,
-  onRequest,
-}: {
-  provider: ProviderSetting;
-  onRequest: (request: ProviderRequest) => Promise<void>;
-}) {
-  const { id, configured, install_url: installURL, sign_in_url: url } = provider;
-  const input = useRef<HTMLInputElement>(null);
-  const [editing, setEditing] = useState(false);
-  const [key, setKey] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (editing) input.current?.focus();
-  }, [editing]);
-  const stop = () => {
-    setEditing(false);
-    setKey('');
-    setError('');
-  };
-  const run = async (request: ProviderRequest) => {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await onRequest(request);
-      stop();
-    } catch (cause) {
-      setError(errorMessage(cause));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const save = (event: Event) => {
-    event.preventDefault();
-    if (key.trim()) void run({ op: 'update', provider: id, api_key: key.trim() });
-  };
-  const problem = error || (!busy && provider.error);
-  return (
-    <li class="provider-setting">
-      <div class="provider-setting-row">
-        <span class="settings-label settings-label-inline">{id}</span>
-        {url && (
-          <button
-            class="icon-btn provider-sign-in-cancel"
-            type="button"
-            aria-label={`Cancel ${id} sign-in`}
-            onClick={() => void run({ op: 'cancel_sign_in', provider: id })}
-          >
-            <Icon name="close" />
-          </button>
-        )}
-        {configured && !url && <span class="provider-setting-status">Ready</span>}
-        {installURL && (
-          <a
-            class="btn"
-            href={installURL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Install ${id}`}
-          >
-            Install
-            <Icon name="arrow-up-right" />
-          </a>
-        )}
-        {provider.api_key && !editing && (
-          <button
-            class="btn"
-            type="button"
-            aria-label={`${configured ? 'Replace' : 'Add'} ${id} key`}
-            onClick={() => setEditing(true)}
-          >
-            {configured ? 'Replace key' : 'Add key'}
-          </button>
-        )}
-        {provider.sign_in && !url && (
-          <button
-            class="btn"
-            type="button"
-            aria-label={`${configured ? 'Sign in again' : 'Sign in'} to ${id}`}
-            disabled={busy}
-            onClick={() => void run({ op: 'sign_in', provider: id })}
-          >
-            {busy ? 'Starting…' : configured ? 'Sign in again' : 'Sign in'}
-          </button>
-        )}
-      </div>
-      {url && (
-        <ProviderSignIn
-          id={id}
-          url={url}
-          code={provider.sign_in_code}
-          onReply={
-            provider.sign_in_reply
-              ? (reply) => void run({ op: 'reply_sign_in', provider: id, code: reply })
-              : undefined
-          }
-          key={url}
-        />
-      )}
-      {editing && (
-        <form class="provider-setting-form" onSubmit={save}>
-          <input
-            ref={input}
-            type="password"
-            aria-label={`${id} API key`}
-            placeholder="API key"
-            value={key}
-            autoComplete="off"
-            onInput={(event) => setKey(event.currentTarget.value)}
-          />
-          <button class="btn" type="button" disabled={busy} onClick={stop}>
-            Cancel
-          </button>
-          <button class="btn primary" type="submit" disabled={busy || !key.trim()}>
-            {busy ? 'Saving…' : 'Save'}
-          </button>
-        </form>
-      )}
-      {problem && (
-        <p class="settings-save-error" role="alert">
-          {problem}
-        </p>
-      )}
-    </li>
-  );
-}
+type Screen = { at: 'list'; from?: string } | { at: 'add' } | { at: 'edit'; id: string };
+
+const addingRow = '';
+
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 export function ProviderSettings() {
   const store = useStore();
-  const [providers, setProviders] = useState<ProviderSetting[]>([]);
+  const [status, setStatus] = useState<ProviderSettingsStatus | null>(null);
+  const [screen, setScreen] = useState<Screen>({ at: 'list' });
   const [error, setError] = useState('');
+  const { accounts, refresh } = useProviderAccounts(status?.providers ?? []);
   const request = useCallback(
     async (body: ProviderRequest) => {
-      setProviders(await requestProviderSettings(store.api, body));
+      setStatus(await requestProviderSettings(store.api, body));
       setError('');
+      if (body.op === 'edit' && body.api_key) refresh(body.provider);
     },
-    [store],
+    [store, refresh],
   );
   const reload = useCallback(() => request({ op: 'read' }).catch(() => undefined), [request]);
   useEffect(() => {
@@ -163,7 +46,7 @@ export function ProviderSettings() {
       );
     };
   }, [reload, request, store]);
-  const pending = providers.some(({ sign_in_url: url }) => url);
+  const pending = status?.providers.some(({ sign_in_url: url }) => url);
   useEffect(() => {
     if (!pending) return;
     let current = true;
@@ -180,6 +63,10 @@ export function ProviderSettings() {
       clearTimeout(timer);
     };
   }, [pending, reload]);
+  const closeAdd = useCallback(() => setScreen({ at: 'list', from: addingRow }), []);
+  const from = screen.at === 'list' ? screen.from : undefined;
+  const edited =
+    screen.at === 'edit' ? status?.providers.find(({ id }) => id === screen.id) : undefined;
   return (
     <div class="settings-panel-body">
       {error && (
@@ -187,11 +74,41 @@ export function ProviderSettings() {
           {error}
         </p>
       )}
-      <ul class="provider-settings">
-        {providers.map((provider) => (
-          <ProviderRow provider={provider} onRequest={request} key={provider.id} />
-        ))}
-      </ul>
+      {status && screen.at === 'add' && (
+        <AddProvider status={status} onRequest={request} onClose={closeAdd} />
+      )}
+      {edited && (
+        <EditProvider
+          provider={edited}
+          onRequest={request}
+          onClose={() => setScreen({ at: 'list', from: edited.id })}
+        />
+      )}
+      {status && screen.at !== 'add' && !edited && (
+        <>
+          <ul class="provider-settings">
+            {status.providers.map((provider) => (
+              <ProviderRow
+                provider={provider}
+                account={accounts[provider.id]}
+                focused={from === provider.id}
+                onRequest={request}
+                onEdit={() => setScreen({ at: 'edit', id: provider.id })}
+                key={provider.id}
+              />
+            ))}
+          </ul>
+          <button
+            ref={from === addingRow ? focusOnMount : undefined}
+            class="btn provider-add"
+            type="button"
+            onClick={() => setScreen({ at: 'add' })}
+          >
+            <Icon name="add" />
+            Add provider
+          </button>
+        </>
+      )}
     </div>
   );
 }

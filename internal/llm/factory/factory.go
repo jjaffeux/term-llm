@@ -234,14 +234,14 @@ func buildConstructors() map[config.ProviderType]Constructor {
 	}
 	m[config.ProviderTypeChatGPT] = func(name string, _ config.ProviderType, cfg *config.ProviderConfig, opts Options) (Provider, error) {
 		// ChatGPT uses native OAuth with interactive authentication
-		return rp.NewChatGPTProviderWithOptions(cfg.Model, rp.ChatGPTProviderOptions{BaseURL: cfg.BaseURL, UseWebSocket: cfg.UseWebSocket, ServiceTier: cfg.ServiceTier, FileUploadPolicy: opts.uploadPolicy(name, cfg), Responses: responses.OptionsFromConfig(cfg.Responses), NoLogin: opts.NoLogin})
+		return rp.NewChatGPTProviderWithOptions(cfg.Model, rp.ChatGPTProviderOptions{Account: cfg.Account, BaseURL: cfg.BaseURL, UseWebSocket: cfg.UseWebSocket, ServiceTier: cfg.ServiceTier, FileUploadPolicy: opts.uploadPolicy(name, cfg), Responses: responses.OptionsFromConfig(cfg.Responses), NoLogin: opts.NoLogin})
 	}
 	m[config.ProviderTypeGrok] = func(name string, _ config.ProviderType, cfg *config.ProviderConfig, opts Options) (Provider, error) {
-		return rp.NewGrokProviderWithOptions(cfg.Model, rp.GrokProviderOptions{BaseURL: cfg.BaseURL, FileUploadPolicy: opts.uploadPolicy(name, cfg), NoLogin: opts.NoLogin})
+		return rp.NewGrokProviderWithOptions(cfg.Model, rp.GrokProviderOptions{Account: cfg.Account, BaseURL: cfg.BaseURL, FileUploadPolicy: opts.uploadPolicy(name, cfg), NoLogin: opts.NoLogin})
 	}
 	m[config.ProviderTypeCopilot] = func(name string, _ config.ProviderType, cfg *config.ProviderConfig, opts Options) (Provider, error) {
 		// Copilot uses GitHub device code OAuth with interactive authentication
-		provider, err := rp.NewCopilotProviderWithBaseURL(cfg.Model, cfg.BaseURL, opts.NoLogin)
+		provider, err := rp.NewCopilotProviderWithBaseURL(cfg.Model, cfg.Account, cfg.BaseURL, opts.NoLogin)
 		if err != nil {
 			return nil, err
 		}

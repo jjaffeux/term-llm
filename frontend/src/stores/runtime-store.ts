@@ -59,6 +59,7 @@ export class RuntimeStore {
   readonly explicitAutoEffort = signal<ExplicitAutoEffortScope | null>(null);
   readonly preferredSpeedTier: Signal<string | undefined>;
   readonly selectedReasoningMode: Signal<string>;
+  readonly pickerOpen = signal(false);
   readonly agentNames: Signal<readonly string[]>;
   readonly pinnedAgent: string;
   private readonly agentApprovalActions: Signal<Record<string, boolean> | undefined>;
@@ -332,6 +333,13 @@ export class RuntimeStore {
     );
   }
 
+  modelsFor(provider: string): RuntimeOption[] {
+    return (
+      this.modelCatalogs.value[provider] ||
+      configuredModels(this.providers.value.find((entry) => entry.id === provider))
+    );
+  }
+
   /** Load without touching the active selection or publishing intermediate state. */
   async discoverModels(provider: string, signal: AbortSignal): Promise<DiscoveredModels> {
     const fingerprint = this.catalogFingerprint(provider);
@@ -481,25 +489,7 @@ export class RuntimeStore {
     if (name === 'provider' && changed) {
       this.selectedModel.value = '';
       storage.removeItem(keys.selectedModel);
-      const provider = this.providers.peek().find((entry) => entry.id === value);
-      const fallback = Array.isArray(provider?.models) ? provider.models : [];
-      this.models.value =
-        this.modelCatalogs.peek()[value] ||
-        fallback
-          .map((entry) => {
-            const source: Record<string, unknown> =
-              entry && typeof entry === 'object'
-                ? (entry as Record<string, unknown>)
-                : { id: entry };
-            const id = String(source.id || source.name || '');
-            return {
-              ...source,
-              id,
-              name: String(source.display_name || source.name || id),
-              provider: value,
-            } as RuntimeOption;
-          })
-          .filter((entry) => entry.id);
+      this.models.value = this.modelsFor(value);
       void this.loadModels().catch((error) => this.services.toast(error, 'error'));
     }
     const activeSession = this.options.activeSession.value;
@@ -519,6 +509,23 @@ export class RuntimeStore {
     this.modelAbort = null;
     this.modelEpoch += 1;
   }
+}
+
+function configuredModels(provider: RuntimeOption | undefined): RuntimeOption[] {
+  const models = Array.isArray(provider?.models) ? provider.models : [];
+  return models
+    .map((entry) => {
+      const source: Record<string, unknown> =
+        entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : { id: entry };
+      const id = String(source.id || source.name || '');
+      return {
+        ...source,
+        id,
+        name: String(source.display_name || source.name || id),
+        provider: provider?.id,
+      } as RuntimeOption;
+    })
+    .filter((entry) => entry.id);
 }
 
 function parseModelList(data: Record<string, unknown>, provider: string): RuntimeOption[] {

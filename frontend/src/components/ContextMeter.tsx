@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { useStore } from '../app/context';
-import { describeContext, formatPercent, formatTokens, readContext } from '../domain/context-meter';
+import { describeContext, formatTokens, readContext } from '../domain/context-meter';
 import { compactModelLabel } from '../domain/runtime';
 import { ContextRing } from './ContextRing';
 import { lazyPopover } from './lazyPopover';
@@ -10,9 +10,8 @@ const LazyContextCard = lazyPopover('context details', () =>
 );
 
 /**
- * Header meter for the active session's approximate context occupancy: a ring
- * with "22% · 160k" that narrows to the ring alone on the smallest phones. It
- * opens a details card with compaction controls, loaded on demand.
+ * Ring for the active session's approximate context occupancy. It opens a
+ * details card with compaction controls, loaded on demand.
  */
 export function ContextMeter() {
   const store = useStore();
@@ -39,7 +38,7 @@ export function ContextMeter() {
       <button
         ref={trigger}
         type="button"
-        class={`header-action context-meter${limit === undefined ? '' : ' has-window'}`}
+        class={`composer-icon-btn context-meter${limit === undefined ? ' context-meter-count' : ''}`}
         data-tone={reading.tone}
         aria-haspopup="dialog"
         aria-controls={cardID}
@@ -50,15 +49,11 @@ export function ContextMeter() {
         onFocus={() => void LazyContextCard.preload()}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        {limit !== undefined && <ContextRing reading={reading} size={16} stroke={2.25} />}
-        <span class="context-meter-text">
-          <span class="context-meter-value">
-            {limit === undefined ? formatTokens(reading.used) : formatPercent(reading)}
-          </span>
-          <span class="context-meter-detail">
-            {limit === undefined ? ' tokens' : ` · ${formatTokens(limit)}`}
-          </span>
-        </span>
+        {limit === undefined ? (
+          `${formatTokens(reading.used)} tokens`
+        ) : (
+          <ContextRing reading={reading} size={16} stroke={2.25} />
+        )}
       </button>
       {open && (
         <LazyContextCard

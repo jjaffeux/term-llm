@@ -12,6 +12,7 @@ import (
 
 // CopilotCredentials holds the OAuth token for GitHub Copilot
 type CopilotCredentials struct {
+	Account     string `json:"-"`
 	delegated   bool
 	AccessToken string `json:"access_token"`
 	ExpiresAt   int64  `json:"expires_at"` // Unix timestamp in seconds, 0 = no expiry
@@ -28,19 +29,21 @@ func (c *CopilotCredentials) IsExpired() bool {
 }
 
 // getCopilotCredentialsPath returns the path to the Copilot credentials file
-func getCopilotCredentialsPath() (string, error) {
-	return credentialPath("copilot_oauth.json")
+func getCopilotCredentialsPath(account string) (string, error) {
+	return credentialPath("copilot_oauth.json", account)
 }
 
 // CopilotCredentialsPath returns where Copilot OAuth credentials are stored.
 func CopilotCredentialsPath() (string, error) {
-	return getCopilotCredentialsPath()
+	return getCopilotCredentialsPath("")
 }
 
 // GetCopilotCredentials retrieves the Copilot OAuth credentials from storage.
 // Returns an error if credentials don't exist or are invalid.
-func GetCopilotCredentials() (*CopilotCredentials, error) {
-	credPath, err := getCopilotCredentialsPath()
+func GetCopilotCredentials() (*CopilotCredentials, error) { return GetCopilotAccount("") }
+
+func GetCopilotAccount(account string) (*CopilotCredentials, error) {
+	credPath, err := getCopilotCredentialsPath(account)
 	if err != nil {
 		return nil, err
 	}
@@ -62,6 +65,7 @@ func GetCopilotCredentials() (*CopilotCredentials, error) {
 		return nil, fmt.Errorf("invalid credentials: missing access token")
 	}
 
+	creds.Account = account
 	return &creds, nil
 }
 
@@ -70,7 +74,7 @@ func SaveCopilotCredentials(creds *CopilotCredentials) error {
 	if creds.Delegated() {
 		return nil
 	}
-	credPath, err := getCopilotCredentialsPath()
+	credPath, err := getCopilotCredentialsPath(creds.Account)
 	if err != nil {
 		return err
 	}
@@ -97,8 +101,10 @@ func SaveCopilotCredentials(creds *CopilotCredentials) error {
 }
 
 // ClearCopilotCredentials removes the stored Copilot credentials.
-func ClearCopilotCredentials() error {
-	credPath, err := getCopilotCredentialsPath()
+func ClearCopilotCredentials() error { return ClearCopilotAccount("") }
+
+func ClearCopilotAccount(account string) error {
+	credPath, err := getCopilotCredentialsPath(account)
 	if err != nil {
 		return err
 	}
@@ -111,8 +117,10 @@ func ClearCopilotCredentials() error {
 }
 
 // CopilotCredentialsExist returns true if Copilot credentials are stored.
-func CopilotCredentialsExist() bool {
-	credPath, err := getCopilotCredentialsPath()
+func CopilotCredentialsExist() bool { return CopilotAccountExists("") }
+
+func CopilotAccountExists(account string) bool {
+	credPath, err := getCopilotCredentialsPath(account)
 	if err != nil {
 		return false
 	}

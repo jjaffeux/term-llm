@@ -111,6 +111,9 @@ type ProviderConfig struct {
 	// Type of provider - inferred from key name for built-ins, required for custom
 	Type ProviderType `mapstructure:"type"`
 
+	Account     string `mapstructure:"account"`
+	DisplayName string `mapstructure:"display_name"`
+
 	Proxy                     *ProviderProxyConfig  `mapstructure:"proxy" yaml:"proxy,omitempty"`
 	ProxyBinding, ProxyBills  string                `mapstructure:"-" yaml:"-"` // Runtime route or fail-closed transport gate, and its profile's billing class.
 	proxyRouteMissing         bool                  `mapstructure:"-" yaml:"-"` // Bound to the fail-closed endpoint instead of an advertised route.

@@ -73,6 +73,12 @@ export class MCPStore {
     return this.state.value.ownerId === ownerId ? [...this.state.value.enabled] : [];
   }
 
+  selection(): string[] {
+    return this.state.value.ownerId === this.sessionId()
+      ? this.state.value.enabled
+      : this.options.activeSession.value?.mcpEnabled || [];
+  }
+
   rekey(oldId: string, newId: string): void {
     if (!oldId || !newId || this.state.value.ownerId !== oldId) return;
     this.state.value = { ...this.state.value, ownerId: newId };

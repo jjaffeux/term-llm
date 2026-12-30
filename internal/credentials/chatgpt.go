@@ -20,6 +20,7 @@ var (
 
 // ChatGPTCredentials holds the OAuth tokens for ChatGPT
 type ChatGPTCredentials struct {
+	Account      string `json:"-"`
 	delegated    bool
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
@@ -34,19 +35,21 @@ func (c *ChatGPTCredentials) IsExpired() bool {
 }
 
 // getChatGPTCredentialsPath returns the path to the ChatGPT credentials file
-func getChatGPTCredentialsPath() (string, error) {
-	return credentialPath("chatgpt_oauth.json")
+func getChatGPTCredentialsPath(account string) (string, error) {
+	return credentialPath("chatgpt_oauth.json", account)
 }
 
 // ChatGPTCredentialsPath returns where ChatGPT OAuth credentials are stored.
 func ChatGPTCredentialsPath() (string, error) {
-	return getChatGPTCredentialsPath()
+	return getChatGPTCredentialsPath("")
 }
 
 // GetChatGPTCredentials retrieves the ChatGPT OAuth credentials from storage.
 // Returns an error if credentials don't exist or are invalid.
-func GetChatGPTCredentials() (*ChatGPTCredentials, error) {
-	credPath, err := getChatGPTCredentialsPath()
+func GetChatGPTCredentials() (*ChatGPTCredentials, error) { return GetChatGPTAccount("") }
+
+func GetChatGPTAccount(account string) (*ChatGPTCredentials, error) {
+	credPath, err := getChatGPTCredentialsPath(account)
 	if err != nil {
 		return nil, err
 	}
@@ -58,6 +61,7 @@ func GetChatGPTCredentials() (*ChatGPTCredentials, error) {
 		}
 		return nil, err
 	}
+	creds.Account = account
 	return creds, nil
 }
 
@@ -84,7 +88,7 @@ func SaveChatGPTCredentials(creds *ChatGPTCredentials) error {
 	if creds.Delegated() {
 		return nil
 	}
-	return withChatGPTCredentialsLock(func(credPath string) error {
+	return withChatGPTCredentialsLock(creds.Account, func(credPath string) error {
 		return saveChatGPTCredentials(credPath, creds)
 	})
 }
@@ -106,8 +110,10 @@ func saveChatGPTCredentials(credPath string, creds *ChatGPTCredentials) error {
 }
 
 // ClearChatGPTCredentials removes the stored ChatGPT credentials.
-func ClearChatGPTCredentials() error {
-	return withChatGPTCredentialsLock(func(credPath string) error {
+func ClearChatGPTCredentials() error { return ClearChatGPTAccount("") }
+
+func ClearChatGPTAccount(account string) error {
+	return withChatGPTCredentialsLock(account, func(credPath string) error {
 		return removeChatGPTCredentials(credPath)
 	})
 }
@@ -166,7 +172,9 @@ func refreshChatGPTCredentials(creds *ChatGPTCredentials, rejectedAccessToken st
 	if creds == nil {
 		return fmt.Errorf("missing ChatGPT credentials")
 	}
-	credPath, err := getChatGPTCredentialsPath()
+	account := creds.Account
+	defer func() { creds.Account = account }()
+	credPath, err := getChatGPTCredentialsPath(account)
 	if err != nil {
 		return err
 	}
@@ -266,8 +274,8 @@ func sameChatGPTCredentialGeneration(a, b *ChatGPTCredentials) bool {
 		a.AccountID == b.AccountID
 }
 
-func withChatGPTCredentialsLock(fn func(credPath string) error) error {
-	credPath, err := getChatGPTCredentialsPath()
+func withChatGPTCredentialsLock(account string, fn func(credPath string) error) error {
+	credPath, err := getChatGPTCredentialsPath(account)
 	if err != nil {
 		return err
 	}
@@ -296,8 +304,10 @@ func withChatGPTCredentialsLockAtPath(credPath string, fn func(string) error) (e
 }
 
 // ChatGPTCredentialsExist returns true if ChatGPT credentials are stored.
-func ChatGPTCredentialsExist() bool {
-	credPath, err := getChatGPTCredentialsPath()
+func ChatGPTCredentialsExist() bool { return ChatGPTAccountExists("") }
+
+func ChatGPTAccountExists(account string) bool {
+	credPath, err := getChatGPTCredentialsPath(account)
 	if err != nil {
 		return false
 	}

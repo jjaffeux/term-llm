@@ -126,7 +126,7 @@ Invalid `permissions` prevent loading. Activation reloads open pages after permi
 
 **Permissions are page-wide.** Every enabled extension and the app share all enabled origins. Review them together in Settings → Extensions. Bearer-token pages start extensions without reloading, so even before sign-in visitors can see those origins, not extension code or settings.
 
-## Speed badge colors
+## Speed colors
 
 Fast and Ultrafast use black text in light mode and light text on near-black in dark mode. To distinguish them:
 
@@ -137,7 +137,7 @@ Fast and Ultrafast use black text in light mode and light text on near-black in 
 }
 ```
 
-These color badge text, selected options and the Fast-only knob; `--speed-fast-bg` and `--speed-ultrafast-bg` set badge and selection backgrounds. Omitted variables keep defaults.
+These color the lightning icons and the inspector's speed badges; `--speed-fast-bg` and `--speed-ultrafast-bg` set the badge backgrounds. Omitted variables keep defaults.
 
 ## Icons
 
@@ -247,7 +247,7 @@ export function activate(ui) {
 }
 ```
 
-- `ui.runtime.current()` returns a frozen snapshot of the effective runtime (matching the header): `provider`, `model`, `effort` (`''` = Auto), `speed` (`''` = Standard), `modelName`, `listed`, `pending`, `locked`, `efforts`, `speeds` (`{id, name}` entries starting with Standard when selectable) and `fixedSpeed`.
+- `ui.runtime.current()` returns a frozen snapshot of the effective runtime (matching the message box): `provider`, `model`, `effort` (`''` = Auto), `speed` (`''` = Standard), `modelName`, `listed`, `pending`, `locked`, `efforts`, `speeds` (`{id, name}` entries starting with Standard when selectable) and `fixedSpeed`.
 - `ui.runtime.onChange(callback)` fires immediately and on snapshot changes (deduped, untracked, error-isolated and activation-scoped), returning a disposer.
 
 Use `set()` in response to a user action. It returns the new snapshot. For example, `await ui.runtime.set({effort: 'high'})` changes only effort. To switch providers, include an explicit model:
@@ -264,7 +264,7 @@ During an active run only an effort-only patch matching the running selection is
 - `unavailable`: the target or capability isn't available, discovery failed, or the server rejected the change.
 - `superseded`: the selection, session, draft or run changed during the operation.
 
-`registerPicker` returns an unregister function. The host keeps the dialog, close button, positioning and MCP row. The last ready registration wins when the dialog opens. Render synchronously (a placeholder is fine) and return a cleanup function. Safe mode, failed activation, removal, a thrown render or an empty mount leaves native controls available. `showDefault()` restores them for this opening only. Closing the popover doesn't cancel a pending `set()`.
+`registerPicker` returns an unregister function. The host keeps the dialog, its positioning and dismissal. The last ready registration wins when the dialog opens. Render synchronously (a placeholder is fine) and return a cleanup function. Safe mode, failed activation, removal, a thrown render or an empty mount leaves native controls available. `showDefault()` restores them for this opening only. Closing the popover doesn't cancel a pending `set()`.
 
 ### Prompt navigation
 

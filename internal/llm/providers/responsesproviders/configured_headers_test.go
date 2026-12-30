@@ -117,11 +117,11 @@ func TestOAuthHeaderSelectedCatalogCachesStayPrivate(t *testing.T) {
 	for _, kind := range []providerspec.Type{providerspec.TypeChatGPT, providerspec.TypeGrok} {
 		root := server.URL + "/" + string(kind)
 		for _, tenant := range []string{"first-tenant", "second-tenant"} {
-			if models := CachedScopedOAuthModels(kind, string(kind), root, map[string]string{"X-Gateway": tenant}); len(models) != 1 || models[0].ID != tenant {
+			if models := CachedScopedOAuthModels(kind, string(kind), "", root, map[string]string{"X-Gateway": tenant}); len(models) != 1 || models[0].ID != tenant {
 				t.Fatalf("%s cached models for %s = %v", kind, tenant, models)
 			}
 		}
-		if got := CachedScopedOAuthModels(kind, string(kind), root, map[string]string{"X-Gateway": "unknown-tenant"}); len(got) != 0 {
+		if got := CachedScopedOAuthModels(kind, string(kind), "", root, map[string]string{"X-Gateway": "unknown-tenant"}); len(got) != 0 {
 			t.Fatalf("%s missing scope returned another tenant's catalog: %v", kind, got)
 		}
 	}

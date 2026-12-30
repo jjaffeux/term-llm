@@ -5,6 +5,7 @@ import { AppStore } from '../stores/app-store';
 import { testConfig, testSession } from '../stores/store-test-fixtures';
 import { observeRenders } from '../test/render-counts';
 import { Header } from './Header';
+import { RuntimePicker } from './RuntimePicker';
 import { Transcript } from './Transcript';
 import { Sidebar } from './Sidebar';
 import { DiffSidebar } from './Panels';
@@ -61,7 +62,7 @@ describe('second-pass rendering and atomic presentation', () => {
     }));
     render(
       <StoreContext.Provider value={store}>
-        <Header />
+        <RuntimePicker />
       </StoreContext.Provider>,
     );
     expect(
@@ -88,7 +89,7 @@ describe('second-pass rendering and atomic presentation', () => {
     store.endpoints.models = vi.fn(() => pending.promise);
     render(
       <StoreContext.Provider value={store}>
-        <Header />
+        <RuntimePicker />
       </StoreContext.Provider>,
     );
     act(() => {

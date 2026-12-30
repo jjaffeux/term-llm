@@ -74,7 +74,7 @@ check the Mac app PATH step above or follow your installer's PATH instructions.
 
 **Using the Mac app?** Open its workspace window for browser chat; you do not
 need to start another web service. Choose a configured provider in the browser
-workspace's **Settings → Model**. Provider credentials must be available to the
+workspace's model menu in the message box. Provider credentials must be available to the
 running service; exporting an API key in Terminal does not change the environment
 of an already-running app-managed service. See [provider setup](/getting-started/providers-and-setup/)
 for credential and configuration options.

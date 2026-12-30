@@ -7,7 +7,7 @@ export function ContextRing({
   stroke,
   label,
 }: {
-  reading: ContextReading;
+  reading: Pick<ContextReading, 'fill'>;
   size: number;
   stroke: number;
   label?: string;

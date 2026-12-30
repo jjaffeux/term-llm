@@ -641,10 +641,6 @@ a.message-file:focus-visible {
     gap: 0.25rem;
   }
 
-  .model-chip[data-chip='model'] .chip-trigger {
-    max-width: min(10.875rem, 40vw);
-  }
-
   .diff-toggle {
     min-width: 42px;
     width: 42px;
@@ -719,10 +715,6 @@ a.message-file:focus-visible {
 @media (width <= 430px) {
   .header-title-context {
     max-width: none;
-  }
-
-  .model-picker .narrow-header-action {
-    padding-inline: 0.4rem;
   }
 
   .plan-toggle-word {

@@ -58,6 +58,7 @@ type GrokProvider struct {
 }
 
 type GrokProviderOptions struct {
+	Account          string
 	BaseURL          string
 	FileUploadPolicy *FileUploadPolicy
 	NoLogin          bool // Return ErrSignInRequired instead of starting a login.
@@ -72,9 +73,9 @@ func NewGrokProviderWithOptions(model string, opts GrokProviderOptions) (*GrokPr
 		return nil, err
 	}
 	opts.BaseURL = strings.TrimRight(strings.TrimSpace(opts.BaseURL), "/")
-	creds, err := credentials.GetGrokCredentialsForEndpoint(opts.BaseURL)
+	creds, err := credentials.GetGrokAccountForEndpoint(opts.Account, opts.BaseURL)
 	if err != nil {
-		creds, err = login(opts.NoLogin, PromptForGrokAuth)
+		creds, err = login(opts.NoLogin, opts.Account, PromptForGrokAuth)
 		if err != nil {
 			return nil, err
 		}
@@ -90,7 +91,7 @@ func NewGrokProviderWithOptions(model string, opts GrokProviderOptions) (*GrokPr
 			if !errors.Is(err, oauth.ErrGrokRefreshTokenInvalid) || !grokInteractiveTerminal() {
 				return nil, fmt.Errorf("refresh Grok session: %w", err)
 			}
-			creds, err = PromptForGrokAuth()
+			creds, err = login(opts.NoLogin, opts.Account, PromptForGrokAuth)
 			if err != nil {
 				return nil, err
 			}
@@ -210,20 +211,24 @@ func authorizeGrokDevice(ctx context.Context, device *oauth.GrokDeviceCode) (*cr
 // LogoutGrok best-effort revokes the refresh token and always removes the same
 // local credential generation. A concurrent login is preserved.
 func LogoutGrok(ctx context.Context) (warning string, err error) {
-	creds, loadErr := credentials.GetGrokCredentials()
+	return LogoutGrokAccount(ctx, "")
+}
+
+func LogoutGrokAccount(ctx context.Context, account string) (warning string, err error) {
+	creds, loadErr := credentials.GetGrokAccount(account)
 	if loadErr != nil {
-		if !credentials.GrokCredentialsExist() {
+		if !credentials.GrokAccountExists(account) {
 			return "", nil
 		}
 		// A corrupt/insecure local file still must be deleted on explicit logout.
-		if clearErr := credentials.ClearGrokCredentials(); clearErr != nil {
+		if clearErr := credentials.ClearGrokAccount(account); clearErr != nil {
 			return "", clearErr
 		}
 		_ = clearGrokModelsCache()
 		return "could not revoke the remote Grok session because local credentials were unreadable", nil
 	}
 	revokeErr := grokOAuthClient.Revoke(ctx, creds.RefreshToken)
-	if clearErr := credentials.ClearGrokCredentialsIfRefreshToken(creds.RefreshToken); clearErr != nil {
+	if clearErr := credentials.ClearGrokAccountIfRefreshToken(account, creds.RefreshToken); clearErr != nil {
 		return "", clearErr
 	}
 	_ = clearGrokModelsCache()

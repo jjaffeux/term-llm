@@ -89,6 +89,9 @@ func (c *ProviderCredentialCache) hasLocked(cfg *config.Config, name string) boo
 	if available, isAgy := configuredAgyAvailable(cfg, name, c.Detect); isAgy {
 		return available
 	}
+	if exists, named := accountExists(cfg, name); named {
+		return exists
+	}
 	if c.values == nil || c.now().Sub(c.at) >= ProviderCredentialCacheTTL {
 		c.values = make(map[string]bool)
 		c.at = c.now()
@@ -173,8 +176,31 @@ func ProviderHasLocalCredentialsForConfig(cfg *config.Config, name string) bool 
 	if available, isAgy := configuredAgyAvailable(cfg, name, nil); isAgy {
 		return available
 	}
+	if exists, named := accountExists(cfg, name); named {
+		return exists
+	}
 	return ProviderHasLocalCredentials(name)
 }
+
+func accountExists(cfg *config.Config, name string) (exists, named bool) {
+	if cfg == nil {
+		return false, false
+	}
+	pc := cfg.GetProviderConfig(name)
+	if pc == nil || pc.Account == "" {
+		return false, false
+	}
+	switch config.InferProviderType(name, pc.Type) {
+	case config.ProviderTypeChatGPT:
+		return credentials.ChatGPTAccountExists(pc.Account), true
+	case config.ProviderTypeCopilot:
+		return credentials.CopilotAccountExists(pc.Account), true
+	case config.ProviderTypeGrok:
+		return credentials.GrokAccountExists(pc.Account), true
+	}
+	return false, true
+}
+
 func (c *ProviderCredentialCache) HasForConfig(cfg *config.Config, name string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()

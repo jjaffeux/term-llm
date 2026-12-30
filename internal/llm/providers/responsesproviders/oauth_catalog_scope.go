@@ -19,14 +19,14 @@ import (
 // credentials or falling back to another account's catalog. The configured
 // headers must already be resolved. Copilot's session endpoint is only known
 // after a token exchange, so its private cache is not available here.
-func CachedScopedOAuthModels(kind providerspec.Type, name, root string, headers map[string]string) []ModelInfo {
+func CachedScopedOAuthModels(kind providerspec.Type, name, account, root string, headers map[string]string) []ModelInfo {
 	root = strings.TrimRight(root, "/")
 	if _, delegated := proxyclient.Lookup(root); delegated {
 		return nil
 	}
 	switch kind {
 	case providerspec.TypeChatGPT:
-		creds, err := credentials.GetChatGPTCredentials()
+		creds, err := credentials.GetChatGPTAccount(account)
 		if err != nil {
 			return nil
 		}
@@ -37,7 +37,7 @@ func CachedScopedOAuthModels(kind providerspec.Type, name, root string, headers 
 		cached, _ := p.loadDirectCatalog()
 		return resolveChatGPTModels(name, cached.Models)
 	case providerspec.TypeGrok:
-		creds, err := credentials.GetGrokCredentials()
+		creds, err := credentials.GetGrokAccount(account)
 		if err != nil {
 			return nil
 		}
@@ -53,7 +53,7 @@ func CachedScopedOAuthModels(kind providerspec.Type, name, root string, headers 
 }
 
 func (p *ChatGPTProvider) directCatalogFile() string {
-	if p.baseURL == "" && len(p.configuredHeaders) == 0 {
+	if p.creds.Account == "" && p.baseURL == "" && len(p.configuredHeaders) == 0 {
 		return chatGPTModelsCacheFile
 	}
 	endpoint := chatGPTModelsBaseURL
@@ -72,7 +72,7 @@ func (p *ChatGPTProvider) loadDirectCatalog() (chatGPTModelsCache, error) {
 }
 
 func (p *GrokProvider) directCatalogScope() grokCatalogScope {
-	if p.baseURL == "" && len(p.configuredHeaders) == 0 {
+	if p.creds.Account == "" && p.baseURL == "" && len(p.configuredHeaders) == 0 {
 		return directGrokCatalog(p.creds.AccountID)
 	}
 	endpoint := grokModelsURL
@@ -95,7 +95,7 @@ func (p *CopilotProvider) rememberCatalog(catalog []copilotCatalogModel, err err
 	models := copilotCatalogInfos(catalog)
 	// Native headerless discovery may use any API root selected by the session.
 	// ListModels has already excluded delegated routes.
-	if p.overrideBaseURL == "" && len(p.configuredHeaders) == 0 {
+	if p.creds.Account == "" && p.overrideBaseURL == "" && len(p.configuredHeaders) == 0 {
 		if err == nil && len(catalog) != 0 {
 			_ = cache.WriteModelInfoCache(copilotModelCacheKey, copilotCatalogToCache(catalog))
 		}

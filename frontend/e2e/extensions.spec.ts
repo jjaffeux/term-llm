@@ -36,9 +36,8 @@ test('creates a Dracula workspace, manages extensions, and repairs a broken them
   await page.locator('#settingsBtn').click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   const tabs = settings.getByRole('tab');
-  await expect(tabs).toHaveCount(6);
+  await expect(tabs).toHaveCount(5);
   await expect(tabs).toHaveText([
-    'Model',
     'Interface',
     'Providers',
     'Extensions',
@@ -47,7 +46,7 @@ test('creates a Dracula workspace, manages extensions, and repairs a broken them
   ]);
   if (testInfo.project.name === 'desktop')
     expect((await settings.boundingBox())!.width).toBeGreaterThan(700);
-  await capture('01-settings-model.png');
+  await capture('01-settings-interface.png');
   await settings.getByRole('tab', { name: 'Extensions', exact: true }).click();
   await expect(settings.getByText('Dracula', { exact: true })).toBeVisible();
   expect(await settings.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(

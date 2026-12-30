@@ -65,14 +65,15 @@ func (c *LiveConfig) UpdateAgentPreference(fallback *config.Config, name string,
 	return result, nil
 }
 
-func (c *LiveConfig) UpdateProvider(fallback *config.Config, name string, edit config.ProviderEdit) error {
+func (c *LiveConfig) UpdateProviders(fallback *config.Config, save func() (config.ApplyChange, error)) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err := edit.Save(name); err != nil {
+	apply, err := save()
+	if err != nil {
 		return err
 	}
 	next := CloneConfig(c.Current(fallback))
-	edit.Apply(next, name)
+	apply(next)
 	c.current.Store(next)
 	return nil
 }

@@ -29,7 +29,7 @@ export function installVisualViewportSizing(): () => void {
 export function positionPopover(
   trigger: HTMLElement,
   panel: HTMLDialogElement,
-  stretchOnMobile = false,
+  alignEnd = false,
 ): void {
   if (!panel.open) panel.showModal();
   const viewport = window.visualViewport;
@@ -43,17 +43,15 @@ export function positionPopover(
   panel.style.bottom = 'auto';
   if (viewportWidth <= 540) {
     panel.style.left = `${viewportLeft + margin}px`;
-    panel.style.right =
-      stretchOnMobile || panel.classList.contains('chip-popover-runtime')
-        ? `${Math.max(margin, innerWidth - viewportLeft - viewportWidth + margin)}px`
-        : 'auto';
+    panel.style.right = `${Math.max(margin, innerWidth - viewportLeft - viewportWidth + margin)}px`;
     panel.style.top = `${Math.max(viewportTop + margin, viewportTop + viewportHeight - panelRect.height - margin)}px`;
     return;
   }
 
   const triggerRect = trigger.getBoundingClientRect();
+  const left = alignEnd ? triggerRect.right - panelRect.width : triggerRect.left;
   panel.style.right = 'auto';
-  panel.style.left = `${Math.max(viewportLeft + margin, Math.min(triggerRect.left, viewportLeft + viewportWidth - panelRect.width - margin))}px`;
+  panel.style.left = `${Math.max(viewportLeft + margin, Math.min(left, viewportLeft + viewportWidth - panelRect.width - margin))}px`;
   const below = triggerRect.bottom + 4;
   panel.style.top = `${
     below + panelRect.height <= viewportTop + viewportHeight - margin
@@ -65,9 +63,9 @@ export function positionPopover(
 export function observePopoverPosition(
   trigger: HTMLElement,
   panel: HTMLDialogElement,
-  stretchOnMobile = false,
+  alignEnd = false,
 ): () => void {
-  const update = () => positionPopover(trigger, panel, stretchOnMobile);
+  const update = () => positionPopover(trigger, panel, alignEnd);
   const frame = requestAnimationFrame(update);
   const viewport = window.visualViewport;
   viewport?.addEventListener('resize', update);

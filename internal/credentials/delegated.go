@@ -17,27 +17,39 @@ func delegatedIdentity(root, token string) string {
 // GetChatGPTCredentialsForEndpoint resolves an explicitly delegated API root
 // before considering local OAuth files. A custom/direct root keeps local auth.
 func GetChatGPTCredentialsForEndpoint(endpoint string) (*ChatGPTCredentials, error) {
+	return GetChatGPTAccountForEndpoint("", endpoint)
+}
+
+func GetChatGPTAccountForEndpoint(account, endpoint string) (*ChatGPTCredentials, error) {
 	if b, ok := proxyclient.Lookup(endpoint); ok && b.Kind == "chatgpt" {
 		return &ChatGPTCredentials{AccessToken: b.Token, AccountID: delegatedIdentity(b.Root, b.Token), ExpiresAt: delegatedExpiry, delegated: true}, nil
 	}
-	return GetChatGPTCredentials()
+	return GetChatGPTAccount(account)
 }
 
 // GetGrokCredentialsForEndpoint never opens the native store for a delegated root.
 func GetGrokCredentialsForEndpoint(endpoint string) (*GrokCredentials, error) {
+	return GetGrokAccountForEndpoint("", endpoint)
+}
+
+func GetGrokAccountForEndpoint(account, endpoint string) (*GrokCredentials, error) {
 	if b, ok := proxyclient.Lookup(endpoint); ok && b.Kind == "grok" {
 		return &GrokCredentials{AccessToken: b.Token, AccountID: delegatedIdentity(b.Root, b.Token), ExpiresAt: delegatedExpiry, delegated: true}, nil
 	}
-	return GetGrokCredentials()
+	return GetGrokAccount(account)
 }
 
 // GetCopilotCredentialsForEndpoint returns a scoped stand-in for a proxy-owned
 // Copilot session. It is not a GitHub token and must never be exchanged.
 func GetCopilotCredentialsForEndpoint(endpoint string) (*CopilotCredentials, error) {
+	return GetCopilotAccountForEndpoint("", endpoint)
+}
+
+func GetCopilotAccountForEndpoint(account, endpoint string) (*CopilotCredentials, error) {
 	if b, ok := proxyclient.Lookup(endpoint); ok && b.Kind == "copilot" {
 		return &CopilotCredentials{AccessToken: b.Token, ExpiresAt: delegatedExpiry, delegated: true}, nil
 	}
-	return GetCopilotCredentials()
+	return GetCopilotAccount(account)
 }
 
 func (c *ChatGPTCredentials) Delegated() bool { return c != nil && c.delegated }

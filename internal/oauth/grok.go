@@ -213,23 +213,36 @@ func (c *GrokOAuthClient) RefreshToken(ctx context.Context, refreshToken string)
 }
 
 func (c *GrokOAuthClient) UserInfo(ctx context.Context, accessToken string) (string, error) {
+	info, err := c.userInfo(ctx, accessToken)
+	return info.Sub, err
+}
+
+func (c *GrokOAuthClient) Email(ctx context.Context, accessToken string) (string, error) {
+	info, err := c.userInfo(ctx, accessToken)
+	return info.Email, err
+}
+
+type grokUserInfo struct {
+	Sub   string `json:"sub"`
+	Email string `json:"email"`
+}
+
+func (c *GrokOAuthClient) userInfo(ctx context.Context, accessToken string) (grokUserInfo, error) {
 	if accessToken == "" {
-		return "", errors.New("missing Grok access token")
+		return grokUserInfo{}, errors.New("missing Grok access token")
 	}
 	body, status, err := c.doForm(ctx, c.endpoints.userinfo, "Bearer "+accessToken, nil)
 	if err != nil {
-		return "", fmt.Errorf("fetch Grok user info: %w", err)
+		return grokUserInfo{}, fmt.Errorf("fetch Grok user info: %w", err)
 	}
 	if status < 200 || status >= 300 {
-		return "", grokOAuthStatusError("fetch Grok user info", status, body, accessToken)
+		return grokUserInfo{}, grokOAuthStatusError("fetch Grok user info", status, body, accessToken)
 	}
-	var info struct {
-		Sub string `json:"sub"`
-	}
+	var info grokUserInfo
 	if err := json.Unmarshal(body, &info); err != nil || !ValidGrokAccountID(info.Sub) {
-		return "", errors.New("invalid Grok user info response")
+		return grokUserInfo{}, errors.New("invalid Grok user info response")
 	}
-	return info.Sub, nil
+	return info, nil
 }
 
 func (c *GrokOAuthClient) Revoke(ctx context.Context, token string) error {

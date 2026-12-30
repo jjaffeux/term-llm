@@ -150,7 +150,7 @@ func TestNoLoginReturnsErrSignInRequiredWithoutPromptOrOutput(t *testing.T) {
 		isolateNoLoginEnv(t)
 		var err error
 		stdout := captureFileOutput(t, &os.Stdout, func() {
-			_, err = NewCopilotProviderWithBaseURL("", "", true)
+			_, err = NewCopilotProviderWithBaseURL("", "", "", true)
 		})
 		if !errors.Is(err, ErrSignInRequired) {
 			t.Fatalf("err = %v, want ErrSignInRequired", err)
@@ -168,7 +168,7 @@ func TestNoLoginReturnsErrSignInRequiredWithoutPromptOrOutput(t *testing.T) {
 		}))
 		var err error
 		stdout := captureFileOutput(t, &os.Stdout, func() {
-			_, err = NewCopilotProviderWithBaseURL("", "", true)
+			_, err = NewCopilotProviderWithBaseURL("", "", "", true)
 		})
 		if !errors.Is(err, ErrSignInRequired) {
 			t.Fatalf("err = %v, want ErrSignInRequired", err)

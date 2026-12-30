@@ -71,17 +71,17 @@ type CopilotProvider struct {
 // NewCopilotProvider creates a new Copilot provider.
 // If credentials are not available or expired, it will prompt the user to authenticate,
 // or return ErrSignInRequired when noLogin is set.
-func NewCopilotProvider(model string, noLogin bool) (*CopilotProvider, error) {
+func NewCopilotProvider(model, account string, noLogin bool) (*CopilotProvider, error) {
 	if model == "" {
 		model = copilotDefaultModel
 	}
 	actualModel, effort := ParseModelEffort(model)
 
 	// Try to load existing credentials
-	creds, err := credentials.GetCopilotCredentials()
+	creds, err := credentials.GetCopilotAccount(account)
 	if err != nil {
 		// No credentials - prompt user to authenticate
-		creds, err = login(noLogin, PromptForCopilotAuth)
+		creds, err = login(noLogin, account, PromptForCopilotAuth)
 		if err != nil {
 			return nil, err
 		}
@@ -92,7 +92,7 @@ func NewCopilotProvider(model string, noLogin bool) (*CopilotProvider, error) {
 		if !noLogin && !runtimeoutput.Active() {
 			fmt.Println("Copilot token expired. Re-authentication required.")
 		}
-		creds, err = login(noLogin, PromptForCopilotAuth)
+		creds, err = login(noLogin, account, PromptForCopilotAuth)
 		if err != nil {
 			return nil, err
 		}
@@ -596,7 +596,7 @@ func (p *CopilotProvider) refreshResponsesSession(ctx context.Context, endpoint 
 		}
 		return nil
 	}
-	if clearErr := credentials.ClearCopilotCredentials(); clearErr != nil {
+	if clearErr := credentials.ClearCopilotAccount(p.creds.Account); clearErr != nil {
 		return fmt.Errorf("Copilot session expired and failed to clear credentials: %w", clearErr)
 	}
 	return fmt.Errorf("Copilot session expired — please re-run your command to re-authenticate")

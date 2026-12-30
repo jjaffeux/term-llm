@@ -232,6 +232,17 @@ func (c *CopilotDeviceClient) do(ctx context.Context, method, endpoint string, f
 	return resp.StatusCode, nil
 }
 
+func (c *CopilotDeviceClient) Username(ctx context.Context, token string) (string, error) {
+	var user struct {
+		Login string `json:"login"`
+	}
+	status, err := c.do(ctx, http.MethodGet, c.UserURL, nil, token, &user, setGitHubRESTHeaders)
+	if err == nil && status != http.StatusOK {
+		err = fmt.Errorf("fetch GitHub user: HTTP %d", status)
+	}
+	return user.Login, err
+}
+
 // gitHubRESTAPIVersion is a public REST API version. The Copilot editor's
 // API version is valid only on Copilot's internal endpoints: the REST API
 // rejects it with HTTP 400.

@@ -61,9 +61,9 @@ export function ContextCard({ id, reading, hint, trigger, onClose }: ContextCard
   const initialFocus = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (!trigger.current || !popover.current) return;
-    positionPopover(trigger.current, popover.current, true);
+    positionPopover(trigger.current, popover.current);
     initialFocus.current?.focus({ preventScroll: true });
-    const stopPositioning = observePopoverPosition(trigger.current, popover.current, true);
+    const stopPositioning = observePopoverPosition(trigger.current, popover.current);
     const stopScrollContainment = containPopoverScroll(popover.current);
     return () => {
       stopPositioning();

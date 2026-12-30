@@ -5,7 +5,7 @@ import { StoreContext } from '../app/context';
 import type { ContextUsage, Session } from '../domain/types';
 import { AppStore } from '../stores/app-store';
 import { testConfig, testSession } from '../stores/store-test-fixtures';
-import { Header } from './Header';
+import { ContextMeter } from './ContextMeter';
 
 let store: AppStore | undefined;
 afterEach(() => {
@@ -22,14 +22,14 @@ const reading = (patch: Partial<ContextUsage> = {}): ContextUsage => ({
   ...patch,
 });
 
-function renderHeader(session: Partial<Session>) {
+function renderMeter(session: Partial<Session>) {
   store = new AppStore(testConfig);
   store.sessions.value = [testSession({ activeModel: 'opus', ...session })];
   store.activeSessionId.value = 's1';
   store.draftActive.value = false;
   render(
     <StoreContext.Provider value={store}>
-      <Header />
+      <ContextMeter />
     </StoreContext.Provider>,
   );
   return store;
@@ -37,17 +37,18 @@ function renderHeader(session: Partial<Session>) {
 
 const meter = () => screen.getByRole('button', { name: /^Context window:/ });
 
-describe('header context meter', () => {
-  it('shows the share of the window and the window size, and hides without a reading', () => {
-    const app = renderHeader({ contextUsage: reading() });
+describe('context meter', () => {
+  it('shows a ring filled with the share of the window, and hides without a reading', () => {
+    const app = renderMeter({ contextUsage: reading() });
     expect(meter()).toHaveAccessibleName(
       'Context window: 22% used, 35.2k of 160k tokens (estimated)',
     );
-    expect(meter()).toHaveTextContent('22% · 160k');
+    expect(meter()).toHaveTextContent('');
+    expect(meter().querySelector('.context-ring-fill')).not.toBeNull();
     expect(meter()).toHaveAttribute('data-tone', 'calm');
 
     act(() => app.sessionStore.patch('s1', { contextUsage: reading({ usedTokens: 148_800 }) }));
-    expect(meter()).toHaveTextContent('93% · 160k');
+    expect(meter()).toHaveAccessibleName(/93% used/);
     expect(meter()).toHaveAttribute('data-tone', 'hot');
 
     act(() => app.sessionStore.patch('s1', { contextUsage: null }));
@@ -55,7 +56,7 @@ describe('header context meter', () => {
   });
 
   it('opens a card with the figures, the auto-compaction point and actions', async () => {
-    const app = renderHeader({ contextUsage: reading() });
+    const app = renderMeter({ contextUsage: reading() });
     const compact = vi.spyOn(app.selectionStore, 'compactSession').mockResolvedValue();
     await userEvent.click(meter());
     const card = await screen.findByRole('dialog', { name: 'Context window' });
@@ -76,7 +77,7 @@ describe('header context meter', () => {
   });
 
   it('marks no compaction point when term-llm does not compact this context', async () => {
-    renderHeader({ contextUsage: reading({ autoCompactAt: undefined }) });
+    renderMeter({ contextUsage: reading({ autoCompactAt: undefined }) });
     await userEvent.click(meter());
     const card = await screen.findByRole('dialog', { name: 'Context window' });
     expect(card).not.toHaveTextContent('auto-compact');
@@ -84,7 +85,7 @@ describe('header context meter', () => {
   });
 
   it('shows only the token count when the window size is unknown', async () => {
-    renderHeader({ contextUsage: reading({ inputLimit: undefined }) });
+    renderMeter({ contextUsage: reading({ inputLimit: undefined }) });
     expect(meter()).toHaveTextContent('35.2k tokens');
     expect(meter().querySelector('svg')).toBeNull();
     await userEvent.click(meter());
@@ -94,7 +95,7 @@ describe('header context meter', () => {
   });
 
   it('waits for the running reply before offering compaction', async () => {
-    renderHeader({ contextUsage: reading(), activeRun: true });
+    renderMeter({ contextUsage: reading(), activeRun: true });
     await userEvent.click(meter());
     expect(await screen.findByRole('button', { name: 'Compact now' })).toBeDisabled();
   });

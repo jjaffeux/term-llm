@@ -1,4 +1,5 @@
 import { cycleThinking, detailsShortcutLabel } from '../domain/thinking';
+import { useBlurAfterPointer } from '../hooks/use-blur-after-pointer';
 import { useThinkingShortcut } from '../hooks/use-thinking-shortcut';
 import { computed, signal, useSignal, type ReadonlySignal } from '@preact/signals';
 import type { ComponentType, RefObject } from 'preact';
@@ -23,8 +24,10 @@ import { DeferredVoiceOperation } from '../platform/deferred-voice';
 import type { VoiceSnapshot } from '../platform/voice';
 import type { PendingIntent } from '../platform/storage';
 import type { LiveStore } from '../stores/live-store';
-import { Icon, type IconName } from './Icon';
-import { useMenuKeyboard } from './Menu';
+import { ComposerAddMenu } from './ComposerAddMenu';
+import { ContextMeter } from './ContextMeter';
+import { Icon } from './Icon';
+import { RuntimePicker } from './RuntimePicker';
 import { requestTranscriptScrollToTail } from './transcript-scroll';
 import { lazyComponent } from './lazyComponent';
 import { useEmojiCompletion } from './useEmojiCompletion';
@@ -368,13 +371,11 @@ function ConversationComposer() {
   const runActive = store.runActive.value;
   const canStop = store.canStop.value;
   const canSteer = store.canSteer.value;
-  const file = useRef<HTMLInputElement>(null);
-  const camera = useRef<HTMLInputElement>(null);
-  const attach = useRef<HTMLButtonElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  useBlurAfterPointer(actions, '.context-meter, .composer-runtime');
   const pendingLiveOwners = useSignal(new Set<string>());
   const [selectedSteering, setSelectedSteering] = useState<string | null>(null);
-  const [menu, setMenu] = useState(false);
   const voice = useMemo(
     () =>
       new DeferredVoiceOperation(
@@ -391,7 +392,6 @@ function ConversationComposer() {
   );
   const [cursor, setCursor] = useState(store.prompt.value.length);
   const [dismissed, setDismissed] = useState('');
-  const addMenu = useMenuKeyboard(menu, () => setMenu(false), attach);
   useLayoutEffect(() => {
     const unsubscribe = voice.subscribe((snapshot) => {
       voiceSnapshot.value = snapshot;
@@ -614,23 +614,7 @@ function ConversationComposer() {
   const canAttach = store.composer.attachmentsAllowed.value;
   const canMCP = !linkedDevicesMode || store.linkedComposerActions.value.mcp;
   const canGoal = !linkedDevicesMode || store.linkedComposerActions.value.goals;
-  const canShareLocation = store.config.locationSharing;
   const canUseWorktrees = store.worktreesAvailable();
-  const addItem = (icon: IconName, label: string, run: () => void) => (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={() => {
-        run();
-        setMenu(false);
-      }}
-    >
-      <span class="composer-add-menu-icon">
-        <Icon name={icon} />
-      </span>
-      <span>{label}</span>
-    </button>
-  );
   const commandAllowed = (command: string) =>
     (command !== '/mcp' || canMCP) &&
     (command !== '/goal' || canGoal) &&
@@ -908,7 +892,8 @@ function ConversationComposer() {
       return;
     }
     if (command === '/model' || command === '/effort') {
-      store.modal.value = 'settings';
+      store.prompt.value = '';
+      store.runtime.pickerOpen.value = true;
       return;
     }
     if (command === '/undo' || command === '/redo') {
@@ -1177,75 +1162,6 @@ function ConversationComposer() {
         {pathNotesPending && <div class="branch-tree-note">Waiting for path notes…</div>}
         <div class="composer-box">
           {store.attachments.value.length > 0 && <DraftAttachments prompt={textarea} />}
-          {(canAttach || canShareLocation || canMCP || canGoal || canUseWorktrees) && (
-            <>
-              <button
-                ref={attach}
-                class="composer-icon-btn attach-btn"
-                id="attachBtn"
-                type="button"
-                aria-label="Add"
-                aria-haspopup="menu"
-                aria-controls="addMenu"
-                aria-expanded={menu}
-                onClick={() => setMenu(!menu)}
-              >
-                <Icon name="add" />
-              </button>
-              {menu && (
-                <div ref={addMenu} class="composer-add-menu" id="addMenu" role="menu">
-                  {canAttach && addItem('add', 'Upload file', () => file.current?.click())}
-                  {canAttach && addItem('camera', 'Take photo', () => camera.current?.click())}
-                  {canShareLocation &&
-                    addItem('map-pin', 'Share current location', () => store.shareLocation())}
-                  {canMCP &&
-                    addItem('widgets', 'MCP servers', () => {
-                      store.modal.value = 'mcp';
-                      void store.loadMCP();
-                    })}
-                  {canGoal &&
-                    addItem('target', 'Set goal…', () => {
-                      store.modal.value = 'goal';
-                    })}
-                  {canUseWorktrees &&
-                    addItem('branch', 'Worktrees', () => {
-                      store.modal.value = 'worktrees';
-                      void store.loadWorktrees();
-                    })}
-                </div>
-              )}
-              {canAttach && (
-                <>
-                  <input
-                    ref={file}
-                    type="file"
-                    id="fileInput"
-                    multiple
-                    accept={store.attachmentAccept.value}
-                    hidden
-                    onChange={(event) => {
-                      if (event.currentTarget.files)
-                        store.addAttachments(event.currentTarget.files);
-                      event.currentTarget.value = '';
-                    }}
-                  />
-                  <input
-                    ref={camera}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    aria-label="Take a photo"
-                    hidden
-                    onChange={(event) => {
-                      if (event.currentTarget.files)
-                        store.addAttachments(event.currentTarget.files);
-                      event.currentTarget.value = '';
-                    }}
-                  />
-                </>
-              )}
-            </>
-          )}
           {completions.length > 0 && (
             <div
               class={`slash-command-menu${completions[0]?.thinking ? ' thinking-args' : ''}`}
@@ -1456,7 +1372,14 @@ function ConversationComposer() {
               }
             }}
           />
-          <div class="composer-actions">
+          <ComposerAddMenu canMCP={canMCP} canGoal={canGoal} canUseWorktrees={canUseWorktrees} />
+          <div ref={actions} class="composer-actions">
+            {!store.selectionStore.headerLoading.value && (
+              <>
+                <ContextMeter />
+                <RuntimePicker />
+              </>
+            )}
             {canStop && !stopInSend && (
               <button
                 class="stop-btn visible"

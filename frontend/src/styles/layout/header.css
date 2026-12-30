@@ -106,42 +106,6 @@
   color: var(--muted);
 }
 
-.header-stats {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  white-space: nowrap;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-}
-
-.model-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  min-width: 0;
-}
-
-.model-chip[data-chip='provider'],
-.model-chip[data-chip='effort'] {
-  display: none;
-}
-
-.model-chip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.model-chip[hidden] {
-  display: none;
-}
-
 .header-action {
   appearance: none;
   display: inline-flex;
@@ -228,7 +192,7 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 12%, transparent);
 }
 
-.chip-trigger:not(.header-action) {
+.chip-trigger {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -247,9 +211,9 @@
     color 0.12s ease;
 }
 
-.chip-trigger:not(.header-action):hover,
-.chip-trigger:not(.header-action):focus-visible,
-.chip-trigger:not(.header-action)[aria-expanded='true'] {
+.chip-trigger:hover,
+.chip-trigger:focus-visible,
+.chip-trigger[aria-expanded='true'] {
   background: var(--surface-3);
   color: var(--text);
   outline: none;
@@ -265,71 +229,11 @@
   color: inherit;
 }
 
-.model-picker.locked .model-chip-primary .chip-label,
-.model-picker.locked .model-chip[data-chip='provider'] .chip-label {
-  color: var(--text);
-}
-
-.model-chip-primary .chip-label {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.model-chip[data-chip='provider'] .chip-label {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.model-chip[data-chip='effort'] .chip-label {
-  font-variant: small-caps;
-  letter-spacing: 0.05em;
-}
-
 .chip-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-}
-
-.effort-meter {
-  flex: none;
-  margin-left: 0.34rem;
-  overflow: visible;
-}
-
-.effort-meter-bar {
-  opacity: 0.4;
-  transition: opacity 0.15s ease;
-}
-
-.narrow-header-action[data-effort-level='minimal'] .effort-meter-bar-1,
-.narrow-header-action[data-effort-level='low'] .effort-meter-bar-1,
-.narrow-header-action[data-effort-level='medium'] .effort-meter-bar-1,
-.narrow-header-action[data-effort-level='medium'] .effort-meter-bar-2,
-.narrow-header-action[data-effort-level='high'] .effort-meter-bar-1,
-.narrow-header-action[data-effort-level='high'] .effort-meter-bar-2,
-.narrow-header-action[data-effort-level='high'] .effort-meter-bar-3,
-.narrow-header-action[data-effort-level='xhigh'] .effort-meter-bar,
-.narrow-header-action[data-effort-level='max'] .effort-meter-bar {
-  opacity: 0.78;
-}
-
-.narrow-header-action[data-effort-level='max'] .effort-meter-bar {
-  opacity: 1;
-}
-
-.narrow-header-action[data-effort-level='minimal'] .effort-meter-bar-1 {
-  opacity: 0.58;
-}
-
-.model-chip[data-chip='model'] .chip-trigger {
-  max-width: 174px;
-}
-
-.model-chip[data-chip='model'] .chip-label {
-  flex: 0 1 auto;
-  line-height: 1.3;
 }
 
 .chip-label.stats-muted {
@@ -435,14 +339,6 @@ dialog.chip-popover::backdrop {
   background: transparent;
 }
 
-.chip-popover-runtime {
-  z-index: var(--z-runtime-popover);
-  white-space: normal;
-  width: 360px;
-  max-height: min(30rem, calc(var(--app-height) - 1rem));
-  padding: 0.75rem;
-}
-
 .runtime-popover-header {
   display: flex;
   align-items: flex-start;
@@ -495,65 +391,13 @@ dialog.chip-popover::backdrop {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--border-strong) 48%, transparent);
 }
 
-/* Opened with the pointer: no keyboard ring until a key is pressed (RuntimeSettings.tsx). */
-.chip-popover-runtime[data-pointer-opened] .runtime-popover-close:focus-visible:not(:hover) {
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
-}
-
 .runtime-popover-close svg {
   width: 1rem;
   height: 1rem;
 }
 
-.runtime-popover-fields {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.runtime-popover-field {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.runtime-popover-label {
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.runtime-popover-select {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-1, var(--surface));
-  color: var(--text);
-  padding: 0.55rem 0.65rem;
-  font: inherit;
-  font-size: 0.88rem;
-  outline: none;
-}
-
-.runtime-popover-select:focus {
-  border-color: var(--border-strong);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--border-strong) 32%, transparent);
-}
-
-.runtime-popover-select:disabled {
-  opacity: 0.65;
-}
-
-.runtime-popover-field .control-select-chevron {
-  color: var(--text-muted);
-}
-
 .runtime-speed-badge {
   flex: none;
-  margin-left: 0.35rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-full);
   padding: 0.1rem 0.36rem;
@@ -564,8 +408,7 @@ dialog.chip-popover::backdrop {
   line-height: 1.2;
 }
 
-[data-speed='priority'],
-.runtime-popover-fast-toggle {
+[data-speed='priority'] {
   --speed-ink: var(--speed-fast-color, var(--text));
   --speed-bg: var(--speed-fast-bg, var(--speed-tier-bg));
 }
@@ -573,145 +416,6 @@ dialog.chip-popover::backdrop {
 [data-speed='ultrafast'] {
   --speed-ink: var(--speed-ultrafast-color, var(--text));
   --speed-bg: var(--speed-ultrafast-bg, var(--speed-tier-bg));
-}
-
-.speed-label {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.3rem;
-}
-
-.speed-label small,
-.speed-option small {
-  color: var(--text-muted);
-  font-size: 0.7rem;
-  font-weight: 500;
-}
-
-.speed-segments {
-  --segment-inset: 3px;
-
-  display: flex;
-  gap: var(--segment-inset);
-  padding: var(--segment-inset);
-  border-radius: var(--radius-lg);
-  background: var(--surface-3);
-}
-
-.speed-option {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  cursor: pointer;
-}
-
-.speed-option input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-}
-
-.speed-option > span {
-  display: grid;
-  align-content: center;
-  min-height: 2.75rem;
-  border-radius: calc(var(--radius-lg) - var(--segment-inset));
-  padding: 0.25rem 0.1rem;
-  text-align: center;
-  white-space: nowrap;
-  color: var(--text-muted);
-  font-size: 0.8rem;
-  font-weight: 650;
-}
-
-.speed-option input:checked + span {
-  background: var(--speed-bg, var(--segment-thumb-bg));
-  box-shadow:
-    inset 0 0 0 1px var(--border),
-    var(--shadow-soft);
-  color: var(--speed-ink, var(--text));
-}
-
-.speed-option input:focus-visible + span {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.speed-description,
-.speed-notice {
-  font-size: 0.75rem;
-}
-
-.speed-description {
-  min-height: 1lh;
-  margin: 0.35rem 0.1rem 0;
-  color: var(--text-muted);
-}
-
-.speed-notice {
-  padding: 0.42rem 0.55rem;
-  border: 1px solid var(--state-active-border);
-  border-radius: var(--radius-md);
-  background: var(--state-active-bg);
-  color: var(--text);
-}
-
-.runtime-popover-fast-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 2.5rem;
-}
-
-.runtime-popover-fast-hint {
-  margin-top: 0.1rem;
-  color: var(--text-muted);
-  font-size: 0.75rem;
-}
-
-.runtime-popover-fast-toggle {
-  appearance: none;
-  position: relative;
-  flex: none;
-  width: 2.35rem;
-  height: 1.35rem;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-full);
-  background: var(--surface-3);
-  cursor: pointer;
-}
-
-.runtime-popover-fast-toggle span {
-  position: absolute;
-  top: 0.16rem;
-  left: 0.17rem;
-  width: 0.9rem;
-  height: 0.9rem;
-  border-radius: 50%;
-  background: var(--text-muted);
-  transition:
-    transform 0.12s ease,
-    background 0.12s ease;
-}
-
-.runtime-popover-fast-toggle[aria-checked='true'] {
-  border-color: var(--speed-ink);
-  background: var(--speed-bg);
-}
-
-.runtime-popover-fast-toggle[aria-checked='true'] span {
-  transform: translateX(0.98rem);
-  background: var(--speed-ink);
-}
-
-.runtime-popover-fast-toggle:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--border-strong) 38%, transparent);
 }
 
 @media (width <= 540px) {
@@ -727,17 +431,12 @@ dialog.chip-popover::backdrop {
     font-size: 0.95rem;
   }
 
-  .chip-popover-runtime,
   .chip-popover-project {
     border-radius: var(--radius-xl);
     padding: 0.85rem 0.9rem calc(0.9rem + var(--safe-bottom));
     box-shadow:
       0 18px 48px rgb(0 0 0 / 42%),
       0 2px 8px rgb(0 0 0 / 24%);
-  }
-
-  .chip-popover-runtime {
-    width: auto;
   }
 
   .runtime-popover-header {
@@ -762,21 +461,6 @@ dialog.chip-popover::backdrop {
     color: var(--text);
   }
 
-  .runtime-popover-fields {
-    gap: 0.75rem;
-  }
-
-  .runtime-popover-field {
-    gap: 0.35rem;
-  }
-
-  .runtime-popover-select {
-    min-height: 48px;
-    border-radius: var(--radius-lg);
-    font-size: 16px;
-    padding: 0.65rem 0.75rem;
-  }
-
   .chip-popover-item {
     padding: 0.7rem 0.75rem;
   }
@@ -799,16 +483,6 @@ dialog.chip-popover::backdrop {
   margin-bottom: 0.3rem;
 }
 
-.settings-select {
-  width: 100%;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text);
-  border-radius: var(--radius-md);
-  padding: 0.6rem 0.75rem;
-  font: inherit;
-}
-
 .settings-help {
   color: var(--text-muted);
   font-size: 0.8rem;
@@ -825,11 +499,6 @@ dialog.chip-popover::backdrop {
 
 .settings-label-inline {
   margin-bottom: 0.1rem;
-}
-
-.settings-select:focus {
-  outline: 2px solid var(--border-strong);
-  border-color: var(--border-strong);
 }
 
 /* Breadcrumb actions are intentionally not header-action: their line-height and
@@ -989,44 +658,7 @@ dialog.chip-popover::backdrop {
   white-space: nowrap;
 }
 
-.runtime-mcp-row {
-  border-top: 1px solid var(--border);
-  padding-top: 0.65rem;
-}
-
-.runtime-mcp-row > div {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.runtime-mcp-manage {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  flex: none;
-  padding: 0.4rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.runtime-mcp-manage svg {
-  width: 0.85rem;
-  height: 0.85rem;
-}
-
 @media (width >= 768px) {
-  .model-chip .chip-trigger[data-speed-badge] {
-    max-width: 16rem;
-  }
-
-  .chip-popover-runtime {
-    max-height: min(520px, calc(var(--app-height) - 1rem));
-  }
-
   @container main-header (width < 920px) {
     /* The 4px row gap lets the title breathe below its context line; the
        negative block margin keeps the folded header at the one-line height. */

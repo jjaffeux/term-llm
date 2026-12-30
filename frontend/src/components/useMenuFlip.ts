@@ -11,7 +11,7 @@ export function useMenuFlip(open: boolean) {
     }
     const panel = menu.current;
     if (!panel) return;
-    const scrollport = panel.closest<HTMLElement>('.sidebar-content');
+    const scrollport = panel.closest<HTMLElement>('.sidebar-content, .settings-panel-body');
     const update = () => {
       const rect = panel.getBoundingClientRect();
       const menuHeight = Math.max(rect.height, panel.scrollHeight);

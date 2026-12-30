@@ -23,11 +23,11 @@ export function ProjectMenu({
   const popover = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     if (!trigger.current || !popover.current) return;
-    positionPopover(trigger.current, popover.current, true);
+    positionPopover(trigger.current, popover.current);
     popover.current
       .querySelector<HTMLButtonElement>('.chip-popover-item')
       ?.focus({ preventScroll: true });
-    const stopPositioning = observePopoverPosition(trigger.current, popover.current, true);
+    const stopPositioning = observePopoverPosition(trigger.current, popover.current);
     const stopScroll = containPopoverScroll(popover.current);
     return () => {
       stopPositioning();

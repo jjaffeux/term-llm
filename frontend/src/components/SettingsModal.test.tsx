@@ -34,7 +34,6 @@ it('hides owner-only tabs and push controls for a linked-device client', () => {
     expect(screen.queryByRole('tab', { name: 'Extensions' })).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Linked devices' })).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Connection' })).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Interface' }));
     expect(
       screen.getByText('Push notifications are not available through Linked devices.'),
     ).toBeVisible();
@@ -62,7 +61,7 @@ it('registers the lazy linked-devices settings tab with its stable slug', async 
     expect(document.getElementById('settings-linked-devices-panel')).not.toHaveAttribute('hidden');
 
     // It stays mounted (but inactive) so a pairing in progress survives.
-    fireEvent.click(screen.getByRole('tab', { name: 'Model' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Interface' }));
     expect(screen.getByTestId('linked-devices-loaded')).toHaveTextContent(
       'linked devices inactive',
     );
@@ -80,19 +79,22 @@ it('shows footer actions only on sections that save and supports vertical arrows
         <Settings />
       </StoreContext.Provider>,
     );
-    expect(screen.getByRole('heading', { level: 3, name: 'Model' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
-
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Model' }), { key: 'ArrowDown' });
-    expect(screen.getByRole('tab', { name: 'Interface' })).toHaveFocus();
-    expect(screen.getByRole('tab', { name: 'Interface' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: 'Model' })).toBeNull();
     expect(screen.getByRole('heading', { level: 3, name: 'Interface' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
 
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Interface' }), { key: 'ArrowUp' });
-    expect(screen.getByRole('tab', { name: 'Model' })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'Connection' })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'Connection' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('heading', { level: 3, name: 'Connection' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Connection' }), { key: 'ArrowDown' });
+    expect(screen.getByRole('tab', { name: 'Interface' })).toHaveFocus();
   } finally {
     store.dispose();
   }
@@ -114,6 +116,7 @@ it('keeps Cancel disabled while settings are saving', async () => {
         <Settings />
       </StoreContext.Provider>,
     );
+    fireEvent.click(screen.getByRole('tab', { name: 'Connection' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
@@ -239,8 +242,8 @@ it('recovers widget discovery on Settings entry, even with an empty list', async
 
     await act(() => store.loadWidgetStatus());
     expect(screen.queryByRole('tab', { name: 'Widgets' })).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Model' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tabpanel', { name: 'Model' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Interface' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: 'Interface' })).toBeVisible();
   } finally {
     store.dispose();
   }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -53,7 +54,7 @@ func TestSignInSavesTheLoginAndEnablesTheProvider(t *testing.T) {
 			server, live, handler, changed := signInFixture(t)
 			synctest.Test(t, func(t *testing.T) {
 				server.approve = make(chan error)
-				p := find(t, post(t, handler, `{"op":"sign_in","provider":"`+id+`"}`, http.StatusOK), id)
+				p := find(t, post(t, handler, `{"op":"add","type":"`+id+`"}`, http.StatusOK), id)
 				if p.Configured || p.SignInCode != "ABCD-1234" || p.SignInURL != "https://issuer.example/device" {
 					t.Fatalf("pending = %+v", p)
 				}
@@ -78,12 +79,58 @@ func TestSignInSavesTheLoginAndEnablesTheProvider(t *testing.T) {
 	}
 }
 
+func TestASecondAccountHasItsOwnLogin(t *testing.T) {
+	for _, id := range []string{"chatgpt", "copilot", "grok"} {
+		t.Run(id, func(t *testing.T) {
+			server, live, handler, _ := signInFixture(t)
+			expires := time.Now().Add(time.Hour).Unix()
+			must.NoErr(t, deviceLogins[id].save("", deviceflow.Credentials{AccessToken: "shared", RefreshToken: "shared", GitHubToken: "shared", AccountID: "me", ExpiresAt: expires}))
+			must.NoErr(t, handler.update(id, config.ProviderEdit{Enabled: new(true)}))
+			synctest.Test(t, func(t *testing.T) {
+				server.approve = make(chan error)
+				p := find(t, post(t, handler, `{"op":"add","type":"`+id+`","provider":"work"}`, http.StatusOK), "work")
+				if p.Configured || p.Type != id || p.SignInCode != "ABCD-1234" {
+					t.Fatalf("pending = %+v", p)
+				}
+				post(t, handler, `{"op":"cancel_sign_in","provider":"work"}`, http.StatusOK)
+				synctest.Wait()
+				if listed := post(t, handler, `{"op":"read"}`, http.StatusOK); has(listed, "work") || live.Current(nil).ProviderDeclared("work") {
+					t.Fatalf("cancelled account was added: %+v", listed)
+				}
+				post(t, handler, `{"op":"add","type":"`+id+`","provider":"work"}`, http.StatusOK)
+				server.approve <- nil
+				synctest.Wait()
+			})
+			if p := find(t, post(t, handler, `{"op":"read"}`, http.StatusOK), "work"); !p.Configured || !p.Removable {
+				t.Fatalf("signed in = %+v", p)
+			}
+			loaded, err := config.Load()
+			must.NoErr(t, err)
+			if work := loaded.Providers["work"]; string(work.Type) != id || work.Account != "work" {
+				t.Fatalf("saved entry = %+v", work)
+			}
+			listed := post(t, handler, `{"op":"remove","provider":"work"}`, http.StatusOK)
+			if has(listed, "work") || !find(t, listed, id).Configured {
+				t.Fatalf("after signing out of work = %+v", listed)
+			}
+			if listed := post(t, handler, `{"op":"remove","provider":"`+id+`"}`, http.StatusOK); has(listed, id) {
+				t.Fatalf("after signing out of %s = %+v", id, listed)
+			}
+			dir, err := credentials.Dir()
+			must.NoErr(t, err)
+			if left, _ := filepath.Glob(filepath.Join(dir, "*_oauth*.json")); len(left) != 0 {
+				t.Fatalf("logins left behind: %v", left)
+			}
+		})
+	}
+}
+
 func TestSignInCanFailBeCancelledAndExpire(t *testing.T) {
 	isolate(t, "")
 	synctest.Test(t, func(t *testing.T) {
 		server, done := &issuer{approve: make(chan error)}, make(chan struct{})
 		handler := &Handler{Live: &runtime.LiveConfig{}, Startup: &config.Config{}, Shutdown: done, Changed: func(string) { t.Error("reported a change") }, start: server.start}
-		begin := func() { post(t, handler, `{"op":"sign_in","provider":"grok"}`, http.StatusOK) }
+		begin := func() { post(t, handler, `{"op":"add","type":"grok"}`, http.StatusOK) }
 		grok := func() Provider { return find(t, post(t, handler, `{"op":"read"}`, http.StatusOK), "grok") }
 
 		begin()
@@ -101,8 +148,8 @@ func TestSignInCanFailBeCancelledAndExpire(t *testing.T) {
 		}
 		post(t, handler, `{"op":"cancel_sign_in","provider":"grok"}`, http.StatusOK)
 		synctest.Wait()
-		if p := grok(); server.stopped != 2 || p.SignInCode != "" || p.Error != "" {
-			t.Fatalf("cancelled = %+v", p)
+		if listed := post(t, handler, `{"op":"read"}`, http.StatusOK); server.stopped != 2 || has(listed, "grok") {
+			t.Fatalf("cancelled = %+v", listed)
 		}
 
 		begin()
@@ -129,5 +176,5 @@ func TestSignInReportsAStartFailure(t *testing.T) {
 	handler := &Handler{Live: &runtime.LiveConfig{}, Startup: &config.Config{}, start: func(context.Context, string, http.RoundTripper) (deviceflow.Challenge, deviceflow.Poll, error) {
 		return deviceflow.Challenge{}, nil, errors.New("secret reply")
 	}}
-	post(t, handler, `{"op":"sign_in","provider":"chatgpt"}`, http.StatusBadGateway)
+	post(t, handler, `{"op":"add","type":"chatgpt"}`, http.StatusBadGateway)
 }

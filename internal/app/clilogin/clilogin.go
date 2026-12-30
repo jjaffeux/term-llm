@@ -18,9 +18,9 @@ import (
 )
 
 const (
-	challengeTimeout = 90 * time.Second
-	settleTime       = 250 * time.Millisecond
-	maxOutputBytes   = 64 << 10
+	commandTimeout = 90 * time.Second
+	settleTime     = 250 * time.Millisecond
+	maxOutputBytes = 64 << 10
 )
 
 var (
@@ -32,22 +32,29 @@ type Login struct {
 	URL   string
 	Code  string
 	Reply func(code string) error
-	Wait  func(context.Context) error
+	Wait  func(context.Context) (token string, err error)
 }
 
+type command func(context.Context) (*exec.Cmd, error)
+
 type flow struct {
-	command func(context.Context) (*exec.Cmd, error)
-	start   func(request context.Context, cmd *exec.Cmd) (*Login, error)
+	login  command
+	start  func(request context.Context, cmd *exec.Cmd) (*Login, error)
+	logout command
+	finish func(ctx context.Context, cmd *exec.Cmd) error
 }
 
 var flows = map[string]flow{
-	"grok-bin": {grokLoginCommand, printed},
-	"agy-bin":  {agyacp.LoginCommand, printedWithReply},
-	"vibe-bin": {clibin.VibeLoginCommand, delegated},
+	"claude-bin": {claudeSetupToken, issuedToken, claudeLogout, run},
+	"grok-bin":   {grok("login", "--device-auth"), printed, grok("logout"), run},
+	"agy-bin":    {agyacp.LoginCommand, printedWithReply, agyacp.LogoutCommand, run},
+	"vibe-bin":   {clibin.VibeAccountCommand, delegated, clibin.VibeAccountCommand, delegatedLogout},
 }
 
-func grokLoginCommand(ctx context.Context) (*exec.Cmd, error) {
-	return exec.CommandContext(ctx, "grok", "login", "--device-auth"), nil
+func grok(args ...string) command {
+	return func(ctx context.Context) (*exec.Cmd, error) {
+		return exec.CommandContext(ctx, "grok", args...), nil
+	}
 }
 
 func Supports(provider string) bool {
@@ -55,18 +62,44 @@ func Supports(provider string) bool {
 	return ok
 }
 
+func SupportsLogout(provider string) bool {
+	return flows[provider].logout != nil
+}
+
 func Start(ctx, request context.Context, provider string) (*Login, error) {
 	flow, ok := flows[provider]
 	if !ok {
 		return nil, fmt.Errorf("%s has no command-line login", provider)
 	}
-	cmd, err := flow.command(ctx)
+	cmd, err := flow.login(ctx)
 	if err != nil {
 		return nil, err
 	}
-	request, cancel := context.WithTimeout(request, challengeTimeout)
+	request, cancel := context.WithTimeout(request, commandTimeout)
 	defer cancel()
 	return flow.start(request, cmd)
+}
+
+func Logout(ctx context.Context, provider string) error {
+	flow, ok := flows[provider]
+	if !ok || flow.logout == nil {
+		return fmt.Errorf("%s has no command-line logout", provider)
+	}
+	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
+	defer cancel()
+	cmd, err := flow.logout(ctx)
+	if err != nil {
+		return err
+	}
+	return flow.finish(ctx, cmd)
+}
+
+func run(_ context.Context, cmd *exec.Cmd) error {
+	process, err := startProcess(cmd)
+	if err != nil {
+		return err
+	}
+	return errors.Join(process.Wait(), process.Close())
 }
 
 func startProcess(cmd *exec.Cmd) (*procutil.Command, error) {
@@ -93,9 +126,9 @@ func printed(request context.Context, cmd *exec.Cmd) (*Login, error) {
 		exit = errors.Join(process.Wait(), process.Close())
 		close(done)
 	}()
-	login := &Login{Wait: func(context.Context) error {
+	login := &Login{Wait: func(context.Context) (string, error) {
 		<-done
-		return exit
+		return "", exit
 	}}
 	select {
 	case <-output.linked:

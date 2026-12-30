@@ -126,8 +126,8 @@ export function ChipPicker({
   useLayoutEffect(() => {
     if (!open || !trigger.current || !popover.current) return;
     const panel = popover.current;
-    positionPopover(trigger.current, panel, true);
-    const stopPositioning = observePopoverPosition(trigger.current, panel, true);
+    positionPopover(trigger.current, panel);
+    const stopPositioning = observePopoverPosition(trigger.current, panel);
     const stopScrollContainment = containPopoverScroll(panel);
     // Touch devices keep the filter unfocused: an opening keyboard covers most
     // of the list and, on iOS, leaves the whole window pannable while the user

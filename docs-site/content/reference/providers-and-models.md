@@ -958,7 +958,7 @@ providers:
 
 If the ChatGPT catalog doesn't advertise the requested speed for the selected model, term-llm steps down from Ultrafast to Fast to Standard. An unset `service_tier` sends no tier unless you select one with a model suffix or a runtime control. OpenAI API support depends on the model and account.
 
-In terminal chat, `/fast` and `/ultrafast` replace each other; toggling the active tier again selects Standard. The status line shows the active speed. In web chat, use the runtime popover's **Speed** control (or **Fast** switch on Fast-only models). The model chip shows the active speed, and switching to a slower model preserves your preference so it can be restored when you switch back.
+In terminal chat, `/fast` and `/ultrafast` replace each other; toggling the active tier again selects Standard. The status line shows the active speed. In web chat, use **Speed** in the message box's model menu. One lightning icon next to the model means Fast and two mean Ultrafast, and switching to a slower model preserves your preference so it can be restored when you switch back.
 
 This is different from `fast_model` / optional `fast_provider`, which choose a lightweight model for term-llm control-plane tasks such as summaries or title generation, and for agent configs that use `model: fast`.
 

@@ -36,9 +36,13 @@ func TestSavedProviderKeyReachesChatWithoutRestart(t *testing.T) {
 	if listed() {
 		t.Fatal("OpenAI offered without a key")
 	}
-	w := webtest.Serve(handler, webtest.JSON(http.MethodPost, "/ui/admin/providers", `{"op":"update","provider":"openai","api_key":"k"}`))
+	w := webtest.Serve(handler, webtest.JSON(http.MethodPost, "/ui/admin/providers", `{"op":"add","type":"openai","api_key":"k"}`))
 	if w.Code != http.StatusOK || !listed() {
 		t.Fatalf("OpenAI not offered after saving its key: %d %s", w.Code, w.Body)
+	}
+	webtest.Serve(handler, webtest.JSON(http.MethodPost, "/ui/admin/providers", `{"op":"edit","provider":"openai","name":"Work"}`))
+	if w := webtest.Serve(handler, httptest.NewRequest(http.MethodGet, "/ui/v1/providers", nil)); !strings.Contains(w.Body.String(), `"display_name":"Work"`) || !listed() {
+		t.Fatalf("renamed provider = %s", w.Body)
 	}
 	if manager.sessions["old-key"] != nil || manager.sessions["other"] == nil {
 		t.Fatalf("remaining sessions = %v", manager.sessions)
