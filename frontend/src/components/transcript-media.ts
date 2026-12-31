@@ -146,21 +146,6 @@ export function mediaMarkupButton(
   return trigger;
 }
 
-export function mountToolImageMarkup(
-  store: AppStore,
-  anchor: HTMLElement | null,
-  name: string,
-  allowed: boolean,
-): void {
-  if (!anchor) return;
-  const button = anchor.querySelector('.frame-markup-pencil');
-  if (!allowed) button?.remove();
-  else if (!button) {
-    const source = anchor.querySelector('img');
-    if (source) anchor.append(mediaMarkupButton(store, { source, name, anchor }));
-  }
-}
-
 /** Snapshot only application-registered gallery entries. Model HTML can have arbitrary data attributes. */
 export function gallerySource(
   node: HTMLElement | null,
