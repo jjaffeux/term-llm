@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { ProxyUsageWindow } from '../src/api/proxy-client';
-import { usageMinute, usageWindowLabel, usageWindowTiming } from './usage-projection';
+import {
+  type UsageWindow,
+  usageMinute,
+  usageWindowLabel,
+  usageWindowTiming,
+} from './usage-projection';
 
 const snapshotAt = Date.parse('2026-11-22T02:31:00Z');
 const week = 7 * 1440;
 const hour = 60 * usageMinute;
 
-function usage(duration: number, used: number, elapsed: number): ProxyUsageWindow {
+function usage(duration: number, used: number, elapsed: number): UsageWindow {
   return {
     label: '',
     duration_minutes: duration,
@@ -54,7 +58,7 @@ describe('native usage pace and forecast', () => {
   });
 
   it('uses CLI forecast thresholds while still showing even pace on short windows', () => {
-    const timing = (window: ProxyUsageWindow) => usageWindowTiming(window, snapshotAt, snapshotAt);
+    const timing = (window: UsageWindow) => usageWindowTiming(window, snapshotAt, snapshotAt);
     expect(timing(usage(360, 15, 180))).toMatchObject({ pacePercent: 50 });
     expect(timing(usage(360, 15, 180)).forecast).toBeUndefined();
     expect(timing(usage(week, 0, 0)).pacePercent).toBe(0);

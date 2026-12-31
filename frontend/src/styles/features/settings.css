@@ -235,81 +235,274 @@
   white-space: nowrap;
 }
 
+.provider-setting-row:has(.provider-usage) {
+  gap: 0 0.5rem;
+}
+
+.provider-setting-row:has(.provider-usage) .provider-setting-name {
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.provider-setting-row:has(.provider-usage) .provider-setting-account {
+  font-size: 0.78rem;
+}
+
+@container settings-panel (width >= 36rem) {
+  /* Reserve the menu slot even on read-only rows so the meters line up. */
+  .provider-usage + .provider-setting-actions {
+    min-width: 34px;
+  }
+
+  .provider-setting-row:has(.provider-usage) .provider-setting-account {
+    flex-basis: 100%;
+  }
+
+  .provider-setting-name:has(.provider-setting-account) .provider-setting-edit {
+    min-height: 1.5rem;
+  }
+}
+
+.provider-setting-row:has(.provider-usage) .provider-setting-edit {
+  color: var(--text);
+  font-size: 0.86rem;
+}
+
+.provider-usage-legend,
 .provider-usage,
-.provider-limits li {
-  --context-tone: color-mix(in oklab, var(--text) 82%, transparent);
+.provider-limits {
+  --usage-green: color-mix(in oklab, var(--accent-green) 80%, var(--text));
+
+  font-size: 0.81rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.provider-usage[data-tone='warm'],
-.provider-limits li[data-tone='warm'] {
-  --context-tone: var(--accent-amber);
-}
-
-.provider-usage[data-tone='hot'],
-.provider-limits li[data-tone='hot'] {
-  --context-tone: var(--danger);
-}
-
-.provider-setting-row .provider-usage {
-  display: inline-flex;
+.provider-usage-legend {
+  display: flex;
   align-items: center;
-  gap: 0.42rem;
+  gap: 1.1rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.provider-usage-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.provider-usage-legend > span:first-child::before {
+  content: '';
+  width: 1.25rem;
+  height: 6px;
+  background: var(--usage-green);
+  border-radius: var(--radius-sm);
+}
+
+.provider-usage-legend > span:last-of-type::before,
+.provider-meter-pace {
+  content: '';
+  height: 14px;
+  width: 2px;
+  background: var(--text);
+}
+
+.provider-usage-legend button,
+.provider-usage {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
   min-height: 2.25rem;
-  padding: 0 0.5rem;
+  min-width: 0;
+  padding: 0.25rem 0.4rem;
   border: 0;
   border-radius: var(--radius-md);
   background: none;
   color: var(--text-muted);
-  font: inherit;
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 
-.provider-setting-row .provider-usage:is(:hover, [aria-expanded='true']) {
+.provider-usage-legend button {
+  margin-left: auto;
+  padding-inline: 0.25rem;
+  font-weight: 600;
+}
+
+.provider-usage-legend button:hover,
+.provider-usage:hover {
   background: var(--surface-2);
 }
 
-.provider-limits {
+.provider-usage:has(.provider-meter) {
   display: grid;
-  gap: 0.9rem;
-  margin: 0.35rem 0 0.5rem;
-  padding: 0;
-  list-style: none;
-  font-size: 0.84rem;
+  grid-template-columns: minmax(0, 1fr) 7.75rem 8.75rem auto;
+  flex-basis: min(27.5rem, 72%);
+  padding-inline: 0.25rem;
 }
 
-.provider-limits li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.35rem 0.75rem;
+.provider-usage-scope {
+  overflow-wrap: anywhere;
+  text-align: right;
+  text-wrap: balance;
 }
 
-.provider-limit-used {
-  font-variant-numeric: tabular-nums;
+.provider-setting [data-tone='good'] {
+  --usage-color: var(--usage-green);
 }
 
-.provider-limit-bar {
-  grid-column: 1 / -1;
-  height: 4px;
-  overflow: hidden;
+.provider-setting [data-tone='warn'] {
+  --usage-color: var(--accent-amber);
+}
+
+.provider-setting [data-tone='stop'] {
+  --usage-color: var(--danger);
+}
+
+.provider-meter {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text);
+}
+
+.provider-meter-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
   border-radius: var(--radius-sm);
   background: var(--border);
 }
 
-.provider-limit-bar > span {
+.provider-meter-fill {
   display: block;
   height: 100%;
-  background: var(--context-tone);
+  border-radius: inherit;
+  background: var(--usage-color, var(--text-muted));
 }
 
+.provider-meter-pace {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+
+.provider-meter-used {
+  min-width: 5ch;
+  text-align: right;
+  font-weight: 600;
+}
+
+.provider-forecast {
+  color: var(--usage-color, var(--text-muted));
+  font-weight: 600;
+  text-align: right;
+}
+
+.provider-limits {
+  margin: 0.35rem 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.provider-limits li + li {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.provider-limits h4 {
+  color: var(--usage-color, var(--text));
+  margin: 0 0 0.2rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.provider-window {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr 8.5rem 9.5rem;
+  gap: 0.3rem 0.75rem;
+  align-items: center;
+  padding: 0.45rem 0;
+}
+
+.provider-reset,
 .provider-limit-detail {
-  grid-column: 1 / -1;
   color: var(--text-muted);
 }
 
-.provider-limit-detail:empty {
-  display: none;
+.provider-reset {
+  text-align: right;
+}
+
+.provider-limit-detail {
+  grid-column: 2 / -1;
+}
+
+@container settings-panel (width < 36rem) {
+  .provider-usage:has(.provider-meter) {
+    order: 1;
+    flex-basis: 100%;
+    grid-template-columns: minmax(0, 1fr) 30% 9.5rem auto;
+    padding-inline: 0;
+  }
+
+  .provider-usage-scope {
+    text-align: left;
+  }
+
+  .provider-window {
+    grid-template-columns: 4.5rem 1fr auto;
+  }
+
+  .provider-window .provider-forecast {
+    grid-column: 2 / -1;
+  }
+}
+
+@container settings-panel (width < 27rem) {
+  .provider-usage:has(.provider-meter) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    row-gap: 0.3rem;
+  }
+
+  .provider-usage .provider-meter {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .provider-window {
+    grid-template-columns: 4rem 1fr auto;
+  }
+
+  .provider-window .provider-meter {
+    grid-column: 2 / -1;
+  }
+
+  .provider-reset {
+    grid-column: 1 / 3;
+    text-align: left;
+    font-size: 0.77rem;
+  }
+
+  .provider-window .provider-forecast {
+    grid-column: 3;
+    font-size: 0.77rem;
+  }
+
+  .provider-limit-detail {
+    grid-column: 1 / -1;
+  }
+}
+
+@container settings-panel (width < 19rem) {
+  .provider-window .provider-forecast {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
 }
 
 .provider-setting-type,

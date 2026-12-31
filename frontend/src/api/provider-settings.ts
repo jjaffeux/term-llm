@@ -34,14 +34,26 @@ export interface ProviderSettingsStatus {
 
 export interface ProviderLimit {
   name: string;
+  /** Unrounded, clamped to 0..100. */
   used_percent: number;
   detail?: string;
+  /** Unix seconds. */
   resets_at?: number;
+  /** Provider limit name or ID, shared by its windows. */
+  group?: string;
+  label?: string;
+  duration_minutes?: number;
+  /** Set only when the provider's flag is unambiguous for this window. */
+  limit_reached?: boolean;
+  /** A shared limit is reached but the provider didn't identify which window. */
+  group_reached?: boolean;
 }
 
 export interface ProviderAccount {
   name?: string;
   limits: ProviderLimit[];
+  /** Unix seconds when the limits were measured; absent if the lookup failed. */
+  snapshot_at?: number;
 }
 
 export type ProviderRequest =

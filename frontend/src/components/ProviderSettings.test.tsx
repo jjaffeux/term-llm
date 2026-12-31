@@ -427,8 +427,9 @@ it('adds a custom provider from its config and keeps the text when it is refused
   });
 });
 
-it('shows the account and its tightest limit, with every limit on click', async () => {
-  const now = Date.now() / 1000;
+it('shows the key limit and groups the expanded windows by model, longest first', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const hour = 3600;
   setup(
     {
       providers: [added('chatgpt', { sign_in: true }), added('openai', { api_key: true })],
@@ -439,25 +440,157 @@ it('shows the account and its tightest limit, with every limit on click', async 
       accounts: {
         chatgpt: {
           name: 'me@example.com',
+          snapshot_at: now,
           limits: [
-            { name: 'Codex · 5 hour window', used_percent: 12, resets_at: now + 3 * 3600 },
-            { name: 'Codex · 1 week window', used_percent: 84, resets_at: now + 50 * 3600 },
+            {
+              name: 'Codex · 5 hour window',
+              group: 'Codex',
+              used_percent: 84,
+              duration_minutes: 300,
+              resets_at: now + 15 * 60,
+            },
+            {
+              name: 'Codex · 1 week window',
+              group: 'Codex',
+              used_percent: 28.7,
+              duration_minutes: 10080,
+              resets_at: now + 94 * hour,
+              detail: 'Includes priority requests',
+            },
           ],
         },
       },
     },
   );
-  const usage = await screen.findByRole('button', { name: 'chatgpt usage, 84% used' });
+  const usage = await screen.findByRole('button', {
+    name: /chatgpt usage, Codex, 1 week, 29% used/,
+  });
+  expect(usage).toHaveAccessibleName(/44% of window elapsed, 35% left at reset/);
+  expect(usage).toHaveTextContent('35% left at reset');
+  expect(screen.getByText('Even pace')).toBeVisible();
   expect(screen.getByText('me@example.com')).toBeVisible();
   expect(screen.queryByRole('button', { name: /openai usage/ })).toBeNull();
   expect(screen.queryByRole('list', { name: 'chatgpt limits' })).toBeNull();
   fireEvent.click(usage);
-  const limits = within(screen.getByRole('list', { name: 'chatgpt limits' }));
-  expect(limits.getByText('Codex · 5 hour window')).toBeVisible();
-  expect(limits.getByText('resets in 3h')).toBeVisible();
-  expect(limits.getByText('resets in 2d 2h')).toBeVisible();
+  const list = screen.getByRole('list', { name: 'chatgpt limits' });
+  expect(usage).toHaveAttribute('aria-expanded', 'true');
+  expect(usage).toHaveAttribute('aria-controls', list.id);
+  const limits = within(list);
+  expect(limits.getByRole('heading', { name: 'Codex' })).toBeVisible();
+  expect(limits.getAllByRole('img').map((meter) => meter.getAttribute('aria-label'))).toEqual([
+    '29% used, 44% of window elapsed',
+    '84% used, 95% of window elapsed',
+  ]);
+  expect(limits.getByText('35% left at reset')).toBeVisible();
+  expect(limits.getByText('Resets in 15m')).toBeVisible();
+  expect(limits.getByText('Resets in 3d 22h')).toBeVisible();
+  expect(limits.getByText('Includes priority requests')).toBeVisible();
   fireEvent.click(usage);
   expect(screen.queryByRole('list', { name: 'chatgpt limits' })).toBeNull();
+});
+
+it('lists providers with limits first, keeping display-name order in each group', async () => {
+  setup(
+    {
+      providers: [
+        added('alpha'),
+        added('work', { display_name: 'Bravo' }),
+        added('charlie'),
+        added('delta'),
+      ],
+      choices: [],
+    },
+    () => undefined,
+    {
+      accounts: {
+        work: { limits: [{ name: 'Weekly', used_percent: 0 }] },
+        delta: { limits: [{ name: 'Weekly', used_percent: 95 }] },
+      },
+    },
+  );
+  await screen.findByRole('button', { name: /delta usage/ });
+  expect(screen.getAllByRole('button', { name: /^Edit / }).map((row) => row.textContent)).toEqual([
+    'Bravo',
+    'delta',
+    'alpha',
+    'charlie',
+  ]);
+});
+
+it('expands and collapses all reported limits without affecting provider actions', async () => {
+  const account = { limits: [{ name: 'Monthly usage', used_percent: 25 }] };
+  setup({ providers: [added('one'), added('two'), added('three')], choices: [] }, () => undefined, {
+    accounts: { one: account, two: account },
+  });
+  const one = await screen.findByRole('button', { name: /one usage/ });
+  expect(one).toHaveTextContent('No forecast');
+  fireEvent.click(one);
+  fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+  expect(screen.getAllByRole('list', { name: / limits$/ })).toHaveLength(2);
+  expect(screen.getAllByText('Monthly usage')).toHaveLength(2);
+  expect(screen.getAllByText('No reset time')).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+  expect(screen.queryByRole('list', { name: / limits$/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Edit one' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'More actions for one' })).toBeVisible();
+});
+
+it('shows a shared limit warning without claiming either window has run out', async () => {
+  const account = {
+    limits: [
+      {
+        name: 'Codex',
+        group: 'Codex',
+        group_reached: true,
+        duration_minutes: 300,
+        used_percent: 10,
+      },
+      {
+        name: 'Codex',
+        group: 'Codex',
+        group_reached: true,
+        duration_minutes: 10080,
+        used_percent: 60,
+      },
+    ],
+  };
+  setup({ providers: [added('chatgpt')], choices: [] }, () => undefined, {
+    accounts: { chatgpt: account },
+  });
+  const usage = await screen.findByRole('button', { name: 'chatgpt usage, Codex · Limit reached' });
+  expect(usage).not.toHaveTextContent('%');
+  fireEvent.click(usage);
+  const limits = within(screen.getByRole('list', { name: 'chatgpt limits' }));
+  expect(limits.getByRole('heading', { name: 'Codex · Limit reached' })).toBeVisible();
+  expect(limits.getAllByText(/Limit reached/)).toHaveLength(1);
+  expect(limits.getByText('10%')).toBeVisible();
+  expect(limits.getByText('60%')).toBeVisible();
+});
+
+it('updates countdowns and retires expired readings without moving the pace marker', async () => {
+  vi.useFakeTimers();
+  try {
+    const now = Date.now() / 1000;
+    const account = {
+      snapshot_at: now,
+      limits: [{ name: 'Session', used_percent: 100, duration_minutes: 300, resets_at: now + 120 }],
+    };
+    setup({ providers: [added('one')], choices: [] }, () => undefined, {
+      accounts: { one: account },
+    });
+    const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    await advance(0); // read the list
+    await advance(0); // read the account
+    const usage = screen.getByRole('button', { name: /one usage/ });
+    expect(usage).toHaveAccessibleName(/99% of window elapsed, Limit reached, Resets in 2m/);
+    await advance(60_000);
+    expect(usage).toHaveAccessibleName(/99% of window elapsed, Limit reached, Resets in 1m/);
+    await advance(60_000);
+    expect(usage).toHaveTextContent('Reset passed');
+    expect(usage).not.toHaveTextContent('100%');
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('offers one entry per vendor, then a subscription or an API key', async () => {

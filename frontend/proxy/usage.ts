@@ -14,7 +14,7 @@ import {
   usageTimestamp,
   usageWindowLabel,
   usageWindowTiming,
-} from './usage-projection';
+} from '../src/domain/usage-projection';
 
 const columns = ['Provider', 'Limit group', 'Window', 'Used', 'Resets in', 'At this pace'];
 const intervalDefault = 15;

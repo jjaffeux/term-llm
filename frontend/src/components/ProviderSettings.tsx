@@ -6,10 +6,12 @@ import {
 } from '../api/provider-settings';
 import { useStore } from '../app/context';
 import { errorMessage } from '../domain/text';
+import { usageMinute } from '../domain/usage-projection';
 import { AddProvider } from './AddProvider';
 import { EditProvider } from './EditProvider';
 import { Icon } from './Icon';
 import { ProviderRow } from './ProviderRow';
+import { ProviderUsageLegend } from './ProviderUsage';
 import { useProviderAccounts } from './useProviderAccounts';
 
 const signInPollMS = 2000;
@@ -25,7 +27,24 @@ export function ProviderSettings() {
   const [status, setStatus] = useState<ProviderSettingsStatus | null>(null);
   const [screen, setScreen] = useState<Screen>({ at: 'list' });
   const [error, setError] = useState('');
-  const { accounts, refresh } = useProviderAccounts(status?.providers ?? []);
+  const providers = status?.providers ?? [];
+  const { accounts, refresh } = useProviderAccounts(providers);
+  // Keep the server's alphabetical display-name order within each group.
+  const metered = providers.filter(({ id }) => accounts[id]?.limits.length);
+  const unmetered = providers.filter(({ id }) => !accounts[id]?.limits.length);
+  // Apply Expand all to late account responses as well as the rows already on screen.
+  const [expandAll, setExpandAll] = useState(false);
+  const [overrides, setOverrides] = useState(new Map<string, boolean>());
+  const expanded = (id: string) => overrides.get(id) ?? expandAll;
+  const allExpanded = metered.every(({ id }) => expanded(id));
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!metered.length) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), usageMinute);
+    return () => window.clearInterval(timer);
+  }, [metered.length]);
+
   // A focus refresh or poll may arrive after a newer read or a successful mutation.
   const readVersion = useRef(0);
   const request = useCallback(
@@ -97,11 +116,25 @@ export function ProviderSettings() {
       )}
       {status && screen.at !== 'add' && !edited && (
         <>
+          {metered.length > 0 && (
+            <ProviderUsageLegend
+              allExpanded={allExpanded}
+              onToggle={() => {
+                setExpandAll(!allExpanded);
+                setOverrides(new Map());
+              }}
+            />
+          )}
           <ul class="provider-settings">
-            {status.providers.map((provider) => (
+            {metered.concat(unmetered).map((provider) => (
               <ProviderRow
                 provider={provider}
                 account={accounts[provider.id]}
+                now={now}
+                showLimits={expanded(provider.id)}
+                onToggleLimits={() =>
+                  setOverrides(new Map(overrides).set(provider.id, !expanded(provider.id)))
+                }
                 focused={from === provider.id}
                 onRequest={request}
                 onEdit={() => setScreen({ at: 'edit', id: provider.id })}

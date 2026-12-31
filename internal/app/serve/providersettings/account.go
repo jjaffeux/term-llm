@@ -1,8 +1,8 @@
 package providersettings
 
 import (
+	"cmp"
 	"context"
-	"math"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +20,8 @@ const accountTimeout = 45 * time.Second
 type Account struct {
 	Name   string  `json:"name,omitempty"`
 	Limits []Limit `json:"limits"`
+	// SnapshotAt is when the limits were measured, in Unix seconds.
+	SnapshotAt int64 `json:"snapshot_at,omitzero"`
 }
 
 type Limit struct {
@@ -27,6 +29,13 @@ type Limit struct {
 	UsedPercent float64 `json:"used_percent"`
 	Detail      string  `json:"detail,omitempty"`
 	ResetsAt    int64   `json:"resets_at,omitzero"`
+	// Group is shared by the windows of one provider limit.
+	Group           string `json:"group,omitempty"`
+	Label           string `json:"label,omitempty"`
+	DurationMinutes int    `json:"duration_minutes,omitzero"`
+	// With multiple windows, the provider's flag may not identify which one ran out.
+	LimitReached bool `json:"limit_reached,omitzero"`
+	GroupReached bool `json:"group_reached,omitzero"`
 }
 
 func (h *Handler) account(ctx context.Context, id string) Account {
@@ -42,7 +51,11 @@ func (h *Handler) account(ctx context.Context, id string) Account {
 	if h.Usage != nil {
 		lookups.Go(func() {
 			if report, err := h.Usage(ctx, cfg, id); err == nil && report != nil {
-				account.Limits = limits(report)
+				measured := report.ObservedAt
+				if measured.IsZero() {
+					measured = time.Now()
+				}
+				account.Limits, account.SnapshotAt = limits(report), measured.Unix()
 			}
 		})
 	}
@@ -54,6 +67,9 @@ func (h *Handler) account(ctx context.Context, id string) Account {
 func limits(report *providerusage.Report) []Limit {
 	listed := []Limit{}
 	for _, limit := range report.Limits {
+		group := cmp.Or(strings.TrimSpace(limit.Name), strings.TrimSpace(limit.ID))
+		// An unmeasured window still counts: it may be the exhausted one.
+		single := (limit.PrimaryWindow == nil) != (limit.SecondaryWindow == nil)
 		for _, window := range []*providerusage.Window{limit.PrimaryWindow, limit.SecondaryWindow} {
 			if window == nil || window.PercentUnknown {
 				continue
@@ -62,7 +78,16 @@ func limits(report *providerusage.Report) []Limit {
 			if window.Label == "" || limit.PrimaryWindow != nil && limit.SecondaryWindow != nil {
 				name = strings.TrimPrefix(name+" · "+window.Name(), " · ")
 			}
-			shown := Limit{Name: name, UsedPercent: min(100, max(0, math.Round(window.UsedPercent))), Detail: window.Detail}
+			shown := Limit{
+				Name:            name,
+				UsedPercent:     min(100, max(0, window.UsedPercent)),
+				Detail:          window.Detail,
+				Group:           group,
+				Label:           strings.TrimSpace(window.Label),
+				DurationMinutes: max(0, window.DurationMinutes),
+				LimitReached:    limit.LimitReached && single,
+				GroupReached:    limit.LimitReached && !single,
+			}
 			if !window.ResetsAt.IsZero() {
 				shown.ResetsAt = window.ResetsAt.Unix()
 			}

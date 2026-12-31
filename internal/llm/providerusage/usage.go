@@ -36,6 +36,8 @@ type Report struct {
 	Limits     []Limit  `json:"limits,omitempty"`
 	Credits    *Credits `json:"credits,omitempty"`
 	LimitState string   `json:"limit_state,omitempty"`
+	// ObservedAt is when an earlier reading was taken; zero means fetched live.
+	ObservedAt time.Time `json:"-"`
 }
 
 // Limit describes one provider-enforced usage limit.

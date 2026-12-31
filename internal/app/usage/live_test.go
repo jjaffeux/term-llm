@@ -396,7 +396,7 @@ func TestLiveReportClaudeBinFallsBackToObservedLimits(t *testing.T) {
 	report, err := LiveReport(context.Background(), "claude-bin")
 	must.NoErr(t, err, "LiveReport")
 	// get_usage's plan metadata is kept; only the missing windows come from the reading.
-	if report.Provider != "claude" || report.Plan != "team" || report.Source != "Last Claude Code response · 2m ago" {
+	if report.Provider != "claude" || report.Plan != "team" || report.Source != "Last Claude Code response · 2m ago" || !report.ObservedAt.Equal(now.Add(-2*time.Minute)) {
 		t.Fatalf("report = %+v", report)
 	}
 	if len(report.Limits) != 2 || report.Limits[0].Name != "Current session" || report.Limits[0].PrimaryWindow.UsedPercent != 15 ||

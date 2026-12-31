@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useRef } from 'preact/hooks';
 import type { ProviderAccount, ProviderSetting } from '../api/provider-settings';
+import { providerUsage } from '../domain/provider-usage';
 import { Icon } from './Icon';
 import { ProviderMenu, type ProviderAction } from './ProviderMenu';
 import { ProviderSignIn } from './ProviderSignIn';
@@ -9,20 +10,26 @@ import { useProviderRequest, type RunProviderRequest } from './useProviderReques
 export function ProviderRow({
   provider,
   account,
+  now = Date.now(),
+  showLimits = false,
+  onToggleLimits,
   focused,
   onRequest,
   onEdit,
 }: {
   provider: ProviderSetting;
   account?: ProviderAccount;
+  now?: number;
+  showLimits?: boolean;
+  onToggleLimits?: () => void;
   focused?: boolean;
   onRequest: RunProviderRequest;
   onEdit?: () => void;
 }) {
   const { id, type, configured, sign_in: signsIn, sign_out: signsOut, sign_in_url: url } = provider;
   const name = provider.display_name || id;
-  const [showLimits, setShowLimits] = useState(false);
-  const limits = account?.limits ?? [];
+  const limitsId = useId();
+  const usage = account?.limits.length ? providerUsage(account, now) : undefined;
   const edit = useRef<HTMLButtonElement>(null);
   const { busy, error, run } = useProviderRequest(onRequest);
   useEffect(() => {
@@ -73,15 +80,17 @@ export function ProviderRow({
             </span>
           )}
         </span>
+        {usage && onToggleLimits && (
+          <ProviderUsageButton
+            name={name}
+            usage={usage}
+            now={now}
+            controls={limitsId}
+            open={showLimits}
+            onToggle={onToggleLimits}
+          />
+        )}
         <span class="provider-setting-actions">
-          {limits.length > 0 && (
-            <ProviderUsageButton
-              name={name}
-              limits={limits}
-              open={showLimits}
-              onToggle={() => setShowLimits(!showLimits)}
-            />
-          )}
           {busy === 'remove' && (
             <span class="provider-setting-status">{signsOut ? 'Signing out…' : 'Removing…'}</span>
           )}
@@ -117,7 +126,7 @@ export function ProviderRow({
           )}
         </span>
       </div>
-      {showLimits && limits.length > 0 && <ProviderLimits name={name} limits={limits} />}
+      {showLimits && usage && <ProviderLimits id={limitsId} name={name} usage={usage} now={now} />}
       {url && (
         <ProviderSignIn
           type={type}

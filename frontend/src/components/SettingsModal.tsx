@@ -46,7 +46,7 @@ const settingsTabs = [
   {
     label: 'Providers',
     slug: 'providers',
-    description: 'API keys and sign-ins for chat providers.',
+    description: 'API keys, sign-ins and usage limits for chat providers.',
   },
   {
     label: 'Extensions',

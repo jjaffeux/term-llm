@@ -71,5 +71,6 @@ func claudeBinObservedReport(usage claudeBinUsageReport, account claudeBinUsageA
 	if err != nil {
 		return nil
 	}
+	report.ObservedAt = observed.ObservedAt
 	return report
 }

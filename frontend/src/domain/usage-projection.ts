@@ -1,15 +1,25 @@
-import type { ProxyUsageWindow } from '../src/api/proxy-client';
-
 export const usageMinute = 60_000;
 const weekMinutes = 7 * 24 * 60;
 
-export function usageTimestamp(value?: string): number | undefined {
+export interface UsageWindow {
+  label?: string;
+  duration_minutes: number;
+  used_percent: number;
+  /** An ISO timestamp or Unix milliseconds. */
+  resets_at?: string | number;
+  percent_unknown?: boolean;
+  limit_reached?: boolean;
+  disabled?: boolean;
+}
+
+export function usageTimestamp(value?: string | number): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : undefined;
   const time = value ? Date.parse(value) : NaN;
   // Go's zero time is also used to represent an absent reset.
   return Number.isFinite(time) && time > Date.parse('0001-01-01T00:00:00Z') ? time : undefined;
 }
 
-export function usagePercent(window: ProxyUsageWindow): number | undefined {
+export function usagePercent(window: UsageWindow): number | undefined {
   if (window.percent_unknown || window.disabled || !Number.isFinite(window.used_percent)) return;
   return Math.min(100, Math.max(0, window.used_percent));
 }
@@ -27,7 +37,7 @@ export function formatUsageDuration(ms: number): string {
   return [hours && `${hours}h`, rest && `${rest}m`].filter(Boolean).join(' ');
 }
 
-export function usageWindowLabel(window: ProxyUsageWindow): string {
+export function usageWindowLabel(window: UsageWindow): string {
   const label = window.label?.trim().replace(/ window$/i, '');
   if (label) {
     return label.replace(
@@ -55,11 +65,13 @@ interface WindowTiming {
   resetAt?: number;
   expired?: boolean;
   pacePercent?: number;
+  /** Usage expected at reset, as a percentage; over 100 runs out early. */
+  projectedPercent?: number;
   forecast?: { kind: 'left' | 'early' | 'quiet'; text: string };
 }
 
 export function usageWindowTiming(
-  window: ProxyUsageWindow,
+  window: UsageWindow,
   snapshotAt: number | undefined,
   now: number,
   stale = false,
@@ -93,6 +105,7 @@ export function usageWindowTiming(
     return timing;
   }
   const projected = used / fraction;
+  timing.projectedPercent = projected;
   timing.forecast =
     projected > 100
       ? {
