@@ -71,20 +71,26 @@ func checkJobsBinary(spec userservice.Spec, opts InstallOptions, old *userservic
 	return nil
 }
 
-// checkJobsOwner refuses to enable Jobs while another process owns the
-// service's jobs database, which would stop Web from starting. It only probes
-// an existing lock file and never creates one.
-func checkJobsOwner(spec, old userservice.Spec) error {
-	if !spec.WithJobs || old.WithJobs {
-		return nil
-	}
-	// The service's recorded environment, not this shell's, selects the data
-	// directory. The name matches the lock taken by the Jobs manager.
+// jobsOwnerPath matches the Jobs manager's lock in the service's recorded
+// environment, which may differ from the installer's shell.
+func jobsOwnerPath(spec userservice.Spec) string {
 	data := spec.Environment["XDG_DATA_HOME"]
 	if data == "" {
 		data = filepath.Join(spec.Environment["HOME"], ".local", "share")
 	}
-	path := filepath.Join(data, "term-llm", "jobs_v2.db.owner.lock")
+	return filepath.Join(data, "term-llm", "jobs_v2.db.owner.lock")
+}
+
+// checkJobsOwner refuses to enable or move Jobs to a database already in use.
+func checkJobsOwner(spec, old userservice.Spec) error {
+	if !spec.WithJobs {
+		return nil
+	}
+	path := jobsOwnerPath(spec)
+	// The running service may hold its own lock, but --refresh-env can move it.
+	if old.WithJobs && path == jobsOwnerPath(old) {
+		return nil
+	}
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil
 	} else if err != nil {

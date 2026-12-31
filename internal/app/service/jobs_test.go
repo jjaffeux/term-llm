@@ -187,6 +187,38 @@ func TestServiceWithJobsRefusesOwnedDatabase(t *testing.T) {
 	}
 }
 
+func TestServiceWithJobsRefreshEnvRefusesOwnedDatabase(t *testing.T) {
+	e, _ := statusFixture(t, "linux")
+	cmd := &cobra.Command{}
+	cmd.SetContext(t.Context())
+	cmd.SetOut(&bytes.Buffer{})
+	cmd.SetErr(&bytes.Buffer{})
+	a := testApp()
+	opts := InstallOptions{NoStart: true, Custom: true, WithJobs: jobsChoice(true)}
+	must.NoErr(t, a.installInEnvironment(cmd, e, "web", []string{"--auth", "bearer"}, opts))
+	before, err := os.ReadFile(e.specPath("web"))
+	must.NoErr(t, err)
+
+	// Refreshing the environment moves Jobs to a different scheduler's database.
+	data := filepath.Join(e.home, "other")
+	t.Setenv("XDG_DATA_HOME", data)
+	lock := filepath.Join(data, "term-llm", "jobs_v2.db.owner.lock")
+	must.NoErr(t, os.MkdirAll(filepath.Dir(lock), 0o700))
+	unlock, err := filelock.TryLock(lock)
+	must.NoErr(t, err)
+	t.Cleanup(func() { must.NoErr(t, unlock()) })
+
+	err = a.installInEnvironment(cmd, e, "web", nil, InstallOptions{NoStart: true, RefreshEnv: true})
+	if !errors.Is(err, filelock.ErrContended) {
+		t.Fatalf("--refresh-env error = %v, want contended owner", err)
+	}
+	after, err := os.ReadFile(e.specPath("web"))
+	must.NoErr(t, err)
+	if !bytes.Equal(before, after) {
+		t.Fatal("refused --refresh-env changed the saved specification")
+	}
+}
+
 func TestServiceWithJobsRefusesImplicitOtherBinary(t *testing.T) {
 	home := isolatedServiceHome(t)
 	other := filepath.Join(home, "older-term-llm")
