@@ -116,7 +116,11 @@ export default defineConfig({
             {
               debugName: 'shared-libraries',
               name(id, context) {
-                if (id.includes('/katex/')) return 'katex';
+                if (
+                  id.includes('/katex/') ||
+                  id.endsWith('/src/styles/features/katex-overrides.css')
+                )
+                  return 'katex';
                 // Core and common grammars; one only imported on demand keeps
                 // its own chunk (see src/domain/rich-highlight.ts).
                 if (id.includes('/highlight.js/'))

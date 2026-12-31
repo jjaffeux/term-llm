@@ -189,21 +189,6 @@
   padding: 1rem 0.5rem;
 }
 
-.project-assign-modal {
-  width: min(32rem, 100%);
-  max-height: min(46rem, calc(100dvh - 2rem));
-  overflow: hidden auto;
-}
-
-.project-assign-upgrade-controls .btn {
-  white-space: nowrap;
-}
-
-.project-browser-folder-icon svg {
-  width: 1.05rem;
-  height: 1.05rem;
-}
-
 .project-browser-badge {
   display: inline-flex;
   align-items: center;
@@ -223,24 +208,6 @@
   border-color: var(--border);
   background: var(--surface-3);
   color: var(--text-muted);
-}
-
-.project-use-folder.btn {
-  flex: 0 0 auto;
-  padding: 0.48rem 0.68rem;
-  font-size: 0.73rem;
-}
-
-@keyframes project-skeleton-pulse {
-  to {
-    opacity: 0.46;
-  }
-}
-
-@media (width <= 430px) {
-  .project-assign-upgrade-controls .btn {
-    width: 100%;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

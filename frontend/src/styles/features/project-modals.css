@@ -1,6 +1,47 @@
 /* Add/assign project dialogs. Loaded with the lazy chunk of components/ProjectPicker.tsx and ProjectAssignment.tsx, after app.css;
    rules that tie with a later app.css rule on the same element stay in app.css. */
 
+.project-assign-modal {
+  width: min(32rem, 100%);
+  max-height: min(46rem, calc(100dvh - 2rem));
+  overflow: hidden auto;
+}
+
+.project-assign-upgrade-controls .btn {
+  white-space: nowrap;
+}
+
+.project-browser-folder-icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.project-use-folder.btn {
+  flex: 0 0 auto;
+  padding: 0.48rem 0.68rem;
+  font-size: 0.73rem;
+}
+
+@keyframes project-skeleton-pulse {
+  to {
+    opacity: 0.46;
+  }
+}
+
+@media (width <= 767px) {
+  /* Preserve the mobile .modal shell overrides from preact-overrides.css. */
+  .project-assign-modal {
+    max-height: calc(var(--app-height) - 1rem - var(--safe-top) - var(--safe-bottom));
+    overflow: auto;
+  }
+}
+
+@media (width <= 430px) {
+  .project-assign-upgrade-controls .btn {
+    width: 100%;
+  }
+}
+
 .project-browser-icon-button:focus-visible,
 .project-browser-breadcrumbs button:focus-visible,
 .project-browse-button:focus-visible,

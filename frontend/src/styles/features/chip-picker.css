@@ -1,5 +1,42 @@
-/* Chip picker popover contents. Loaded with the lazy chunk of components/ChipPicker.tsx, after app.css;
+/* Chip picker trigger and popover contents. Loaded with the lazy chunk of components/ChipPicker.tsx, after app.css;
    rules that tie with a later app.css rule on the same element stay in app.css. */
+
+.chip-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-md);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  max-width: 100%;
+  min-width: 0;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.chip-trigger:hover,
+.chip-trigger:focus-visible,
+.chip-trigger[aria-expanded='true'] {
+  background: var(--surface-3);
+  color: var(--text);
+  outline: none;
+}
+
+.chip-trigger[disabled] {
+  cursor: default;
+  background: transparent !important;
+  color: var(--text-muted);
+}
+
+.chip-trigger[disabled] .chip-label {
+  color: inherit;
+}
 
 .chip-popover-filter {
   width: 100%;
@@ -61,7 +98,7 @@
   overscroll-behavior: contain;
 }
 
-.chip-popover-item-action {
+.chip-popover-item.chip-popover-item-action {
   color: var(--text-muted);
 }
 

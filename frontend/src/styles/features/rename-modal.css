@@ -1,6 +1,14 @@
 /* Rename session dialog. Loaded with the lazy chunk of components/RenameModal.tsx, after app.css;
    rules that tie with a later app.css rule on the same element stay in app.css. */
 
+.rename-session-modal {
+  width: min(420px, 100%);
+}
+
+.rename-session-modal .hidden {
+  display: none;
+}
+
 .rename-improve-btn {
   width: auto;
   display: inline-flex;

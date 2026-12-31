@@ -1,6 +1,29 @@
 /* Unconfirmed send recovery. Loaded with the lazy chunk of components/UnconfirmedSends.tsx, after app.css;
    rules that tie with a later app.css rule on the same element stay in app.css. */
 
+.unconfirmed-send-attachments {
+  display: flex;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.unconfirmed-send-attachment svg {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.unconfirmed-send-attachment span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Beside a taller preview, actions line up with the copy they act on. */
 .unconfirmed-send.has-preview {
   align-items: flex-end;

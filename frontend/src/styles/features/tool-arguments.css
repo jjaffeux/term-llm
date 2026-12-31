@@ -32,6 +32,8 @@
   color: var(--text);
   font-size: 0.83rem;
   overflow-wrap: anywhere;
+  direction: ltr;
+  text-align: left;
 }
 
 .tool-argument-text,

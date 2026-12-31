@@ -1,4 +1,4 @@
-/* Generic modal shell and the rename-session dialog. */
+/* Generic modal shell and shared choice cards. */
 
 .sidebar-backdrop {
   position: fixed;
@@ -150,11 +150,6 @@
   cursor: not-allowed;
 }
 
-.approval-mode-options {
-  display: grid;
-  gap: 0.55rem;
-}
-
 /* Shared choice cards for permissions, approval policy, and agent questions. */
 .modal-choice {
   display: flex;
@@ -224,32 +219,4 @@
   font-size: 0.8rem;
   font-weight: 400;
   line-height: 1.45;
-}
-
-.approval-mode-option-yolo:has(input:checked) {
-  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
-  background: color-mix(in srgb, var(--danger) 6%, var(--surface-2));
-}
-
-.approval-mode-option-yolo input {
-  accent-color: var(--danger);
-}
-
-.approval-mode-notice {
-  margin-top: 0.7rem;
-  border: 1px solid rgb(245 158 11 / 38%);
-  border-radius: var(--radius-md);
-  background: rgb(245 158 11 / 10%);
-  padding: 0.6rem 0.7rem;
-  color: var(--text-muted);
-  font-size: 0.84rem;
-  line-height: 1.4;
-}
-
-.rename-session-modal {
-  width: min(420px, 100%);
-}
-
-.rename-session-modal .hidden {
-  display: none;
 }

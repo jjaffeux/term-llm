@@ -1,4 +1,4 @@
-.chip-popover-runtime {
+.chip-popover.chip-popover-runtime {
   z-index: var(--z-runtime-popover);
   width: 240px;
   max-height: none;
@@ -266,7 +266,7 @@ label.runtime-row {
 }
 
 @media (width <= 540px) {
-  .chip-popover-runtime {
+  .chip-popover.chip-popover-runtime {
     width: auto;
   }
 

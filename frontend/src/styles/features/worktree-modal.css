@@ -1,6 +1,71 @@
 /* Worktrees dialog. Loaded with the lazy chunk of components/Worktrees.tsx, after app.css;
    rules that tie with a later app.css rule on the same element stay in app.css. */
 
+.worktree-modal {
+  width: min(35rem, 100%);
+  max-height: min(84dvh, 46rem);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+}
+
+.worktree-context > svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.worktree-option-icon > svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.worktree-option-details svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.worktree-back svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.worktree-primary-actions .btn,
+.worktree-footer .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.worktree-primary-actions svg,
+.worktree-footer .btn svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.worktree-modal .btn.danger-quiet {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  background: transparent;
+  color: var(--danger);
+}
+
+.worktree-modal .btn.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--btn-accent-text);
+}
+
+@media (width <= 767px) {
+  /* Preserve the mobile .modal shell overrides from preact-overrides.css. */
+  .worktree-modal {
+    max-height: calc(var(--app-height) - 1rem - var(--safe-top) - var(--safe-bottom));
+    overflow: auto;
+    border-radius: var(--radius-lg);
+  }
+}
+
 .worktree-modal .modal-title-row {
   flex: 0 0 auto;
   margin: 0;

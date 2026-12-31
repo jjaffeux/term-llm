@@ -10,7 +10,7 @@ import type { Attachment, Message, ToolCall } from '../domain/types';
 import { activityCell, activitySnapshot } from '../test/activity-fixtures';
 import { NewChatControls, ToolDetails, Transcript } from './Transcript';
 import { bindTranscriptMedia } from './transcript-media';
-import { Composer, DraftAttachments } from './Composer';
+import { Composer, DraftAttachments, preloadComposerCompletions } from './Composer';
 import { DelegationContext, returnToParent } from './DelegationContext';
 import { preloadPathNotes } from './PathNotesLoader';
 import { Markdown } from './Markdown';
@@ -144,6 +144,7 @@ beforeAll(async () => {
     LazyProjectMenu.preload(),
     preloadDeferredModals(),
     preloadCompanionPanels(),
+    preloadComposerCompletions(),
   ]);
 });
 

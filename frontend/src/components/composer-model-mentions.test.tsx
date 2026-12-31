@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/preact';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { StoreContext } from '../app/context';
 import type { MentionSearchResponse } from '../domain/completions';
 import { AppStore } from '../stores/app-store';
 import { deferred, testConfig, testSession } from '../stores/store-test-fixtures';
-import { Composer } from './Composer';
+import { Composer, preloadComposerCompletions } from './Composer';
 
 const scopedResults = (
   start: number,
@@ -81,6 +81,9 @@ const advance = (ms = 50) =>
     await vi.advanceTimersByTimeAsync(ms);
   });
 
+beforeAll(async () => {
+  await preloadComposerCompletions();
+});
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 

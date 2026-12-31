@@ -155,7 +155,7 @@ describe('live voice motion styles', () => {
   it('uses an opacity pulse instead of repeatedly painting an expanding shadow', () => {
     const composerCSS = readFileSync(resolve(stylesRoot, 'features/composer.css'), 'utf8');
     const start = composerCSS.indexOf('@keyframes voice-pulse {');
-    const end = composerCSS.indexOf('.pending-steering {', start);
+    const end = composerCSS.indexOf('.composer-box {', start);
     const pulse = composerCSS.slice(start, end);
 
     expect(start).toBeGreaterThanOrEqual(0);
@@ -189,14 +189,11 @@ describe('shared switch styles', () => {
 });
 
 describe('commit modal styles', () => {
-  it('loads after the generic modal shell and uses defined hierarchy tokens', () => {
+  it('loads lazily after the generic modal shell and uses defined hierarchy tokens', () => {
     const manifest = readFileSync(resolve(stylesRoot, 'app.css'), 'utf8');
-    expect(manifest.indexOf("@import './features/modals.css';")).toBeLessThan(
-      manifest.indexOf("@import './features/commit.css';"),
-    );
-    const commitCSS = ['features/commit.css', 'features/commit-modal.css']
-      .map((name) => readFileSync(resolve(stylesRoot, name), 'utf8'))
-      .join('\n');
+    expect(manifest).toContain("@import './features/modals.css';");
+    expect(manifest).not.toContain('commit-modal.css');
+    const commitCSS = readFileSync(resolve(stylesRoot, 'features/commit-modal.css'), 'utf8');
     expect(commitCSS).not.toContain('var(--muted)');
     expect(commitCSS).not.toContain('var(--mono)');
     expect(commitCSS).toContain('var(--text-muted)');
@@ -446,7 +443,7 @@ describe('diff review styles', () => {
   });
 
   it('uses the shared glyph size for file actions instead of an overridden legacy size', () => {
-    expect(preactOverrides).toMatch(
+    expect(pageCSS).toMatch(
       /\.diff-action-btn svg,[^{]*\{[^}]*width: 1\.05rem;[^}]*height: 1\.05rem;/s,
     );
   });

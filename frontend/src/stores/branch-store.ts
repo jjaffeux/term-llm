@@ -1,7 +1,7 @@
 import { signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import type { Attachment, Message, Session } from '../domain/types';
-import { errorMessage } from '../domain/text';
 import type { Modal } from './store-types';
+import type { BranchOperations } from './branch-operations';
 import type { BranchProgress, BranchStep, NotesJob } from './branch-progress';
 import type { WirePathNotesStatus } from '../api/generated/types';
 import { uuid } from './store-utils';
@@ -25,7 +25,7 @@ export interface BranchStoreOptions {
   loadSession: (id: string) => Promise<void>;
 }
 
-/** Owns branch tree presentation and branch/fork creation commands. */
+/** Owns branch tree presentation and lazy branch/fork creation commands. */
 export class BranchStore {
   readonly tree = signal<Record<string, unknown> | null>(null);
   readonly pathCount = signal(0);
@@ -42,10 +42,14 @@ export class BranchStore {
   readonly step = signal<BranchStep | null>(null);
   private readonly resuming = signal('');
   private progress?: BranchProgress;
+  private operations?: BranchOperations;
+  private operationsPromise: Promise<BranchOperations> | null = null;
   private disposed = false;
   private openEarly?: () => void;
   private modalEpoch = 0;
   private retryOperation: { signature: string; idempotencyKey: string } | null = null;
+
+  retryModal?: () => void;
 
   constructor(
     private readonly services: AppStoreServices,
@@ -64,6 +68,47 @@ export class BranchStore {
     ));
     if (this.disposed) progress.dispose();
     return { module, progress };
+  }
+
+  private loadOperations(): Promise<BranchOperations> {
+    if (this.operations) return Promise.resolve(this.operations);
+    if (!this.operationsPromise) {
+      const promise = import('./branch-operations').then(({ BranchOperations }) => {
+        const operations = (this.operations ??= new BranchOperations({
+          services: this.services,
+          options: this.options,
+          target: this.target,
+          prefill: this.prefill,
+          autoSend: this.autoSend,
+          busy: this.busy,
+          error: this.error,
+          step: this.step,
+          isDisposed: () => this.disposed,
+          getModalEpoch: () => this.modalEpoch,
+          getCommandPrompt: () => this.commandPrompt,
+          setCommandPrompt: (value) => {
+            this.commandPrompt = value;
+          },
+          openContext: (messageId, prefill, autoSend) =>
+            this.openContext(messageId, prefill, autoSend),
+          branchFrom: (messageId, context, focus, autoSend, prefill) =>
+            this.branchFrom(messageId, context, focus, autoSend, prefill),
+          setOpenEarly: (fn) => {
+            this.openEarly = fn;
+          },
+          setRetryModal: (fn) => {
+            this.retryModal = fn;
+          },
+          loadProgress: () => this.loadProgress(),
+        }));
+        return operations;
+      });
+      this.operationsPromise = promise;
+      void promise.catch(() => {
+        if (this.operationsPromise === promise) this.operationsPromise = null;
+      });
+    }
+    return this.operationsPromise;
   }
 
   pending(id: string): boolean {
@@ -134,34 +179,9 @@ export class BranchStore {
   }
 
   async command(kind: 'fork' | 'thread', message = ''): Promise<void> {
-    const session = this.options.activeSession.value;
-    if (!session || this.options.draftActive.value) {
-      this.services.toast('Start the conversation before creating a thread or fork.', 'error');
-      return;
-    }
-    if (this.busy.peek()) {
-      this.services.toast('A conversation path is already being created.', 'info');
-      return;
-    }
-    if (this.options.attachments.value.length) {
-      this.services.toast('Create the thread or fork before attaching files or images.', 'error');
-      return;
-    }
-    if (kind === 'thread') {
-      // A thread starts from anchor zero: the whole conversation is "later",
-      // so it offers the same context choices as forking from a message.
-      this.openContext('0', '', message.trim());
-      this.commandPrompt = this.options.prompt.peek();
-      return;
-    }
-    const anchor =
-      [...this.options.visibleMessages.value]
-        .reverse()
-        .find((entry) => Number(entry.durableRowId) > 0)?.durableRowId || 0;
-    const original = this.options.prompt.value;
-    this.options.prompt.value = '';
-    const created = await this.branchFrom(String(anchor), 'clean', '', message.trim());
-    if (!created && !this.options.prompt.value) this.options.prompt.value = original;
+    const operations = await this.loadOperations();
+    if (this.disposed) return;
+    await operations.command(kind, message);
   }
 
   openContext(messageId: string, prefill = '', autoSend = ''): void {
@@ -217,53 +237,6 @@ export class BranchStore {
     this.progress?.dismiss(job);
   }
 
-  private async refreshCreatedPath(target: Session): Promise<Session> {
-    try {
-      await this.options.refreshSidebar();
-    } catch (error) {
-      this.services.toast(
-        `New path created, but the sidebar could not refresh: ${errorMessage(error)}`,
-        'error',
-      );
-    }
-    const current = this.options.findSession(target.id);
-    if (!current) this.options.prependSession(target);
-    this.options.publishSessionChange();
-    return current || target;
-  }
-
-  private async openPath(
-    target: Session,
-    sourceID: string,
-    prefill: string,
-    autoSend: string,
-  ): Promise<void> {
-    if (this.options.activeSessionId.peek() !== sourceID) return;
-    try {
-      await this.options.selectSession(target);
-    } catch (error) {
-      this.services.toast(
-        `New path created, but it could not be opened: ${errorMessage(error)}`,
-        'error',
-      );
-      return;
-    }
-    if (autoSend) {
-      this.options.prompt.value = autoSend;
-      try {
-        await this.options.send();
-      } catch (error) {
-        this.services.toast(
-          `New path created, but its first message could not be sent: ${errorMessage(error)}`,
-          'error',
-        );
-      }
-    } else if (prefill && this.options.activeSessionId.peek() === target.id)
-      this.options.prompt.value = prefill;
-  }
-
-  retryModal?: () => void;
-
   async branchFrom(
     messageId: string,
     context: string,
@@ -277,7 +250,6 @@ export class BranchStore {
       this.services.toast('Select a conversation before creating a path.', 'error');
       return false;
     }
-
     const anchor = Number(messageId) || 0;
     const signature = `${session.id}\u0000${anchor}`;
     if (!this.retryOperation || this.retryOperation.signature !== signature)
@@ -287,99 +259,49 @@ export class BranchStore {
     const modalEpoch = this.modalEpoch;
     const ownsBranchModal =
       this.options.modal.peek() === 'branch-context' && modalTarget === messageId;
-    const ownsModal = () =>
-      ownsBranchModal &&
-      this.modalEpoch === modalEpoch &&
-      this.options.modal.value === 'branch-context' &&
-      this.target.value === modalTarget;
-    const finishBranchModal = () => {
-      if (ownsModal()) {
-        this.target.value = '';
-        this.prefill.value = '';
-        this.autoSend.value = '';
-        this.step.value = null;
-        this.options.modal.value = '';
-      }
-    };
     const mode = context === 'notes' || context === 'focused' ? context : null;
     const initial: BranchStep | undefined =
       mode && ownsBranchModal
         ? { mode, source: session.number || 0, started: performance.now(), action: {} }
         : undefined;
     if (initial) this.step.value = initial;
-    let createdID = '';
     this.busy.value = true;
     this.error.value = '';
     try {
-      const data = await this.services.endpoints.branch(session.id, {
-        anchor_message_id: anchor,
-        idempotency_key: operation.idempotencyKey,
+      const [operations, data] = await Promise.all([
+        this.loadOperations(),
+        this.services.endpoints.branch(session.id, {
+          anchor_message_id: anchor,
+          idempotency_key: operation.idempotencyKey,
+        }),
+      ]);
+      if (this.disposed) return false;
+      return await operations.finishBranch({
+        session,
+        anchor,
+        data,
+        clearRetry: () => {
+          if (this.retryOperation === operation) this.retryOperation = null;
+        },
+        context,
+        focus,
+        autoSend,
+        prefill,
+        modalTarget,
+        modalEpoch,
+        ownsBranchModal,
+        initial,
       });
-      const child =
-        data.session && typeof data.session === 'object'
-          ? (data.session as Record<string, unknown>)
-          : data;
-      const id = String(child.id || data.session_id || '').trim();
-      if (!id) throw new Error('Branch response did not identify the new conversation path.');
-
-      createdID = id;
-      if (this.retryOperation === operation) this.retryOperation = null;
-      let target = this.options.findSession(id);
-      if (!target) {
-        target = this.options.createSession({ ...child, id });
-        this.options.prependSession(target);
-      }
-      if (mode) {
-        const created = target;
-        const open = () =>
-          this.openPath(this.options.findSession(id) || created, session.id, prefill, autoSend);
-        void this.refreshCreatedPath(target);
-        if (!this.disposed) {
-          const { module, progress } = await this.loadProgress();
-          if (this.disposed) return true;
-          await module.trackNotes(
-            progress,
-            id,
-            target.number || 0,
-            mode,
-            focus,
-            {
-              sourceId: session.id,
-              anchor,
-            },
-            open,
-            initial && {
-              initial,
-              step: this.step,
-              owns: ownsModal,
-              close: finishBranchModal,
-              waitForAction: (fn) => {
-                this.openEarly = fn;
-              },
-              bindRetry: (fn) => {
-                this.retryModal = fn;
-              },
-            },
-          );
-        }
-      } else {
-        target = await this.refreshCreatedPath(target);
-        await this.openPath(target, session.id, prefill, autoSend);
-        finishBranchModal();
-      }
-      return true;
     } catch (error) {
-      const detail = errorMessage(error);
-      if (createdID) {
-        this.services.toast(
-          `New path created, but the browser could not finish opening it: ${detail}`,
-          'error',
-        );
-        finishBranchModal();
-        return true;
-      }
-      const message = detail || 'Could not create conversation path.';
-      if (ownsModal()) this.step.value = null;
+      const message =
+        error instanceof Error ? error.message : 'Could not create conversation path.';
+      if (
+        ownsBranchModal &&
+        this.modalEpoch === modalEpoch &&
+        this.options.modal.peek() === 'branch-context' &&
+        this.target.peek() === modalTarget
+      )
+        this.step.value = null;
       this.error.value = message;
       this.services.toast(message, 'error');
       return false;

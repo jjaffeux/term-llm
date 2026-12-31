@@ -1,3 +1,4 @@
+import '../styles/features/chip-popover.css';
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useStore } from '../app/context';

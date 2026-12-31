@@ -1,3 +1,4 @@
+import '../styles/features/compaction-card.css';
 import { useStore } from '../app/context';
 import type { Message } from '../domain/types';
 import { Icon } from './Icon';

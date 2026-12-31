@@ -1,13 +1,13 @@
 import { initialProjection } from '../domain/response';
 import { act, fireEvent, render, screen, within } from '@testing-library/preact';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreContext } from '../app/context';
 import { AppStore } from '../stores/app-store';
 import { testConfig, testSession } from '../stores/store-test-fixtures';
 import { DEFAULT_THINKING } from '../domain/thinking';
 import type { Message } from '../domain/types';
 import { ThoughtRow } from './ThoughtRow';
-import { Composer } from './Composer';
+import { Composer, preloadComposerCompletions } from './Composer';
 import { Transcript } from './Transcript';
 import { overlayManager } from '../platform/overlay-manager';
 import { requestTranscriptScrollToDurable } from './transcript-scroll';
@@ -21,6 +21,10 @@ const thought: Message = {
   reasoningTitle: 'Checking the resume path',
   created: 1,
 };
+beforeAll(async () => {
+  await preloadComposerCompletions();
+});
+
 const createStore = () => {
   const store = new AppStore(testConfig);
   // Most cases exercise the opt-in visible mode; the store tests cover off by default.

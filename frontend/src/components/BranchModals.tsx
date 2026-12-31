@@ -1,3 +1,4 @@
+import '../styles/features/branch-modals.css';
 import { useState } from 'preact/hooks';
 import { useStore } from '../app/context';
 import { SearchField } from './FormFields';

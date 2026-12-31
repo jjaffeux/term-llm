@@ -1,11 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/preact';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { StoreContext } from '../app/context';
 import { AppStore } from '../stores/app-store';
 import { testConfig, testSession } from '../stores/store-test-fixtures';
-import { Composer } from './Composer';
+import { Composer, preloadComposerCompletions } from './Composer';
 
 let store: AppStore;
+beforeAll(async () => {
+  await preloadComposerCompletions();
+});
 afterEach(() => store?.dispose());
 
 function setup(configure?: (store: AppStore) => void) {

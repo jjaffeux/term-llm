@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/preact';
 import { describe, expect, it, vi } from 'vitest';
 import type { Endpoints } from '../api/endpoints';
+import { LiveSessionController } from '../stores/live-event-stream';
 import { LiveStore } from '../stores/live-store';
 import { LiveStatus } from './LiveStatus';
 
@@ -207,11 +208,8 @@ describe('LiveStatus', () => {
 
   it('renders a late-finalized story prompt above the interrupted story', () => {
     const live = setup();
-    const receive = (
-      live as unknown as {
-        applyEvent(event: string, data: object): void;
-      }
-    ).applyEvent.bind(live);
+    const controller = live.bindController(LiveSessionController);
+    const receive = (event: string, data: object) => controller.applyEvent(event, data);
     act(() => {
       live.partialAssistant.value = '';
       receive('live.transcript', { role: 'user', text: 'Tell me a funny story.' });

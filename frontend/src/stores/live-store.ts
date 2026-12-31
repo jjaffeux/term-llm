@@ -4,7 +4,7 @@ import type { VoiceHandoverClip } from '../domain/voice-handover';
 import type { LivePhase, LiveSnapshot, LiveStartResponse, LiveTransport } from '../platform/live';
 import type { LiveVideo } from '../platform/live-video';
 import { liveCapability } from '../platform/voice';
-import type { LiveCallTools } from './live-call-tools';
+import type { LiveSessionController } from './live-event-stream';
 import type { ClientToolBridge } from './webmcp-store';
 
 export interface LiveTurn {
@@ -122,8 +122,6 @@ export interface LiveSessionLabel {
   title: string;
 }
 
-const RECENT_TURN_LIMIT = 20;
-
 export class LiveStore {
   readonly enabled = signal(false);
   readonly video = signal<LiveVideo | undefined>(undefined);
@@ -157,33 +155,13 @@ export class LiveStore {
     return state === 'queued' || state === 'running';
   });
 
-  private turnSequence = 0;
-  private readonly turnOrder = new WeakMap<LiveTurn, number>();
-  private partialOrder: Partial<Record<LiveTurn['role'], number>> = {};
-
-  // Finalization is not chronological: Gemini may finalize the user's prompt
-  // after an interrupted assistant answer. Keep each turn's first-seen slot.
   get transcriptTurns(): LiveTurn[] {
-    const turns = this.recentTurns.value.map((turn, index) => ({
-      turn,
-      order: this.turnOrder.get(turn) ?? index - RECENT_TURN_LIMIT,
-    }));
-    for (const role of ['user', 'assistant'] as const) {
-      const text = (role === 'user' ? this.partialUser : this.partialAssistant).value;
-      if (text)
-        turns.push({
-          turn: { role, text },
-          order: this.partialOrder[role] ?? Number.MAX_SAFE_INTEGER,
-        });
-    }
-    return turns.sort((a, b) => a.order - b.order).map(({ turn }) => turn);
-  }
-
-  private retainTurn(turn: LiveTurn): void {
-    this.turnOrder.set(turn, this.partialOrder[turn.role] ?? ++this.turnSequence);
-    this.recentTurns.value = [...this.recentTurns.peek(), turn]
-      .sort((a, b) => this.turnOrder.get(a)! - this.turnOrder.get(b)!)
-      .slice(-RECENT_TURN_LIMIT);
+    if (this.controller) return this.controller.transcriptTurns();
+    const turns = [...this.recentTurns.value];
+    if (this.partialUser.value) turns.push({ role: 'user', text: this.partialUser.value });
+    if (this.partialAssistant.value)
+      turns.push({ role: 'assistant', text: this.partialAssistant.value });
+    return turns;
   }
 
   private call: LiveCallHandle | null = null;
@@ -192,7 +170,7 @@ export class LiveStore {
   private generation = 0;
   private streamAbort: AbortController | null = null;
   private disposed = false;
-  private tools: LiveCallTools | null = null;
+  private controller: LiveSessionController | null = null;
 
   constructor(
     private readonly endpoints: Endpoints,
@@ -252,7 +230,7 @@ export class LiveStore {
       // The server owns this call's delegations, so a declaration queued for
       // the previous capability must never reach it, and device work already
       // running for a round stops now.
-      this.tools?.reset();
+      this.controller?.resetTools();
     }
     this.videoEnabled.value =
       capability?.video === true && nextTransport === 'webrtc' && capability.provider === 'openai';
@@ -283,17 +261,16 @@ export class LiveStore {
     this.partialUser.value = '';
     this.partialAssistant.value = '';
     this.recentTurns.value = [];
-    this.turnSequence = 0;
-    this.partialOrder = {};
+    this.controller?.resetTurns();
     this.delegation.value = null;
     // A new call starts with no page tools unless its start request declares them.
-    this.tools?.reset();
+    this.controller?.resetTools();
     this.lastError.value = '';
     this.sessionNumber.value = 0;
     this.sessionTitle.value = '';
-    let call: LiveCallHandle;
-    let events: typeof import('./live-event-stream');
     let sessionId: string;
+    let media: typeof import('../platform/live');
+    let stream: typeof import('./live-event-stream');
     try {
       // A new-chat draft has no durable session yet. Materialize it with the
       // selected project/model before a voice delegation tries to run there.
@@ -301,25 +278,11 @@ export class LiveStore {
       if (!this.current(generation)) return false;
       if (!sessionId) throw new Error('A chat session is required for live voice.');
       // Load the media and event handlers together only when starting a call.
-      const [media, stream] = await Promise.all([
+      [media, stream] = await Promise.all([
         import('../platform/live'),
         import('./live-event-stream'),
       ]);
       if (!this.current(generation)) return false;
-      events = stream;
-      if (this.clientTools)
-        this.tools ??= new events.LiveCallTools(
-          this.endpoints,
-          this.clientTools,
-          this.liveId,
-          this.sessionId,
-          this.clientToolsAllowed,
-        );
-      call =
-        this.call ??
-        this.attachCall(
-          events.createLiveCall(media.LiveCall, this.endpoints, this.transport, this.tools),
-        );
     } catch (error) {
       if (!this.current(generation)) return false;
       this.lastError.value =
@@ -327,34 +290,35 @@ export class LiveStore {
       this.phase.value = 'failed';
       return false;
     }
-    if (!this.current(generation)) return false;
-    const started =
-      this.videoEnabled.peek() && !audioOnly
-        ? await call.start(sessionId, true)
-        : await call.start(sessionId);
-    if (!this.current(generation) || !started) return false;
-    this.liveId.value = started.live_id;
-    this.sessionId.value = started.session_id;
-    const controller = new AbortController();
-    this.streamAbort = controller;
-    void events.followLiveEvents({
-      endpoints: this.endpoints,
-      liveId: started.live_id,
-      call,
-      signal: controller.signal,
+    const controller = this.bindController(stream.LiveSessionController);
+    return controller.begin(generation, sessionId, audioOnly, media.LiveCall);
+  }
+
+  /** Attaches the deferred runtime controller once its lazy chunk has loaded. */
+  bindController(Controller: typeof LiveSessionController): LiveSessionController {
+    return (this.controller ??= new Controller({
       store: this,
-      tools: this.tools,
-      current: () => this.current(generation, started.live_id),
-      onEvent: (event, data) => this.applyEvent(event, data),
-      onEnd: () => this.endFromServer(generation),
-    });
-    return true;
+      endpoints: this.endpoints,
+      clientTools: this.clientTools,
+      onSessionChanged: this.onSessionChanged,
+      resolveSessionLabel: this.resolveSessionLabel,
+      onModelChanged: this.onModelChanged,
+      getTransport: () => this.transport,
+      getCall: () => this.call,
+      attachCall: (call) => this.attachCall(call),
+      setStreamAbort: (abort) => {
+        this.streamAbort = abort;
+      },
+      invalidateStream: () => this.invalidateStream(),
+      current: (gen, liveId) => this.current(gen, liveId),
+      clearCall: () => this.clearCall(),
+    }));
   }
 
   async stop(): Promise<void> {
     if (this.disposed) return;
     this.invalidateStream();
-    this.tools?.abandon();
+    this.controller?.abandonTools();
     try {
       await this.call?.stop();
     } catch (error) {
@@ -404,124 +368,6 @@ export class LiveStore {
     if (video?.frameTarget) this.video.value = undefined;
   }
 
-  private applyEvent(event: string, data: LiveEventData): void {
-    if (event === 'live.started') {
-      if (this.videoEnabled.peek() || this.call?.video?.frameTarget)
-        this.video.value = this.call?.video;
-      this.adoptBindingHint(data.session_id);
-      this.phase.value = 'listening';
-      return;
-    }
-    // The authoritative binding statement, and the only event that carries the
-    // label the panel shows. The app follows it; nothing else moves the call.
-    if (event === 'live.session_changed') {
-      const sessionId = String(data.session_id || '');
-      if (!sessionId) return;
-      const previousSessionId = this.sessionId.peek();
-      if (previousSessionId && previousSessionId !== sessionId) {
-        this.releaseView();
-        this.call?.clearHandoverSession?.(previousSessionId);
-      }
-      const sessionNumber = Number(data.session_number) || 0;
-      const title = String(data.title || '');
-      this.sessionId.value = sessionId;
-      this.sessionNumber.value = sessionNumber;
-      this.sessionTitle.value = title;
-      this.onSessionChanged({ sessionId, sessionNumber, title });
-      return;
-    }
-    if (event === 'live.model_changed') {
-      const { session_id: id, provider, model, effort } = data;
-      if (id && id === this.sessionId.peek() && provider && model) {
-        if (this.video.peek()?.frameTarget) this.releaseView();
-        this.onModelChanged?.(id, provider, model, effort || '', data.reasoning_mode || '');
-      }
-      return;
-    }
-    if (event === 'live.transcript') {
-      if (data.role !== 'user' && data.role !== 'assistant') return;
-      const text = String(data.text || '');
-      // User previews must not erase assistant text: an interruption archives
-      // that text separately, and its event can arrive after the user preview.
-      const target = data.role === 'user' ? this.partialUser : this.partialAssistant;
-      const previous = this.recentTurns.peek().at(-1);
-      if (text && this.partialOrder[data.role] === undefined)
-        this.partialOrder[data.role] = ++this.turnSequence;
-      // Some providers finalize the same partial after the interruption event.
-      // Keep its interrupted marker instead of appending an identical turn.
-      const repeatedInterrupted =
-        data.role === 'assistant' &&
-        !target.peek() &&
-        previous?.interrupted &&
-        previous.text === text;
-      target.value = data.final ? '' : text;
-      if (data.final && text.trim() && !repeatedInterrupted)
-        this.retainTurn({ role: data.role, text });
-      if (data.final || !text) delete this.partialOrder[data.role];
-      if (data.role === 'assistant') {
-        if (data.final) this.call?.noteAssistantTurnComplete?.();
-        else if (!data.final && text.trim()) this.call?.noteAssistantSpeechStart?.();
-      }
-      if (!this.working.peek())
-        this.phase.value = data.role === 'assistant' && !data.final ? 'speaking' : 'listening';
-      return;
-    }
-    if (event === 'live.interrupted') {
-      const text = this.partialAssistant.peek();
-      if (text.trim()) this.retainTurn({ role: 'assistant', text, interrupted: true });
-      delete this.partialOrder.assistant;
-      this.partialAssistant.value = '';
-      if (!this.working.peek()) this.phase.value = 'listening';
-      return;
-    }
-    if (event === 'live.delegation') this.adoptBindingHint(data.session_id);
-    if (event === 'live.error') {
-      this.lastError.value = String(data.message || 'Live voice reported an error.');
-      this.phase.value = 'failed';
-    }
-  }
-
-  /**
-   * Binding recovery only, and strictly local: it may move `sessionId` and
-   * re-label it, but it must never call `onSessionChanged` and so never
-   * navigate. `live.started` and `live.delegation` report a session only as a
-   * hint — the ring buffer is bounded, so a reconnecting tab can miss
-   * `live.session_changed` entirely and never see the real switch; and a hint
-   * snapshotted before a switch was committed can legitimately arrive after one
-   * that reports the new binding. Turning either into a navigation would move
-   * the UI to a session the call is not on. `live.session_changed` is the only
-   * event that moves the UI.
-   *
-   * The hint carries no title, so the label belongs to whoever can name the
-   * session; when nobody can, it is cleared rather than left describing the
-   * session the call just left.
-   */
-  private adoptBindingHint(sessionId: unknown): void {
-    const next = String(sessionId || '');
-    const previous = this.sessionId.peek();
-    if (!next || next === previous) return;
-    if (previous) {
-      this.releaseView();
-      this.call?.clearHandoverSession?.(previous);
-    }
-    this.sessionId.value = next;
-    const label = this.resolveSessionLabel(next);
-    this.sessionNumber.value = label?.sessionNumber || 0;
-    this.sessionTitle.value = label?.title || '';
-  }
-
-  private async endFromServer(generation: number): Promise<void> {
-    if (!this.current(generation)) return;
-    this.invalidateStream();
-    this.tools?.abandon();
-    try {
-      await this.call?.stop();
-    } catch {
-      // The server has already declared the session terminal; local cleanup is sufficient.
-    }
-    this.clearCall();
-  }
-
   private clearCall(): void {
     this.liveId.value = '';
     this.sessionId.value = '';
@@ -529,7 +375,7 @@ export class LiveStore {
     this.sessionTitle.value = '';
     this.phase.value = 'ended';
     this.delegation.value = null;
-    this.tools?.abandon();
+    this.controller?.abandonTools();
     this.partialUser.value = '';
     this.partialAssistant.value = '';
   }
@@ -549,7 +395,7 @@ export class LiveStore {
     if (this.disposed) return;
     this.invalidateStream();
     this.disposed = true;
-    this.tools?.dispose();
+    this.controller?.dispose();
     this.unsubscribeCall();
     this.call?.dispose();
     this.video.value = undefined;

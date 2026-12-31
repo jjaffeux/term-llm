@@ -5,6 +5,7 @@ import { initialProjection } from '../domain/response';
 import type { ActiveRun, Session } from '../domain/types';
 import { persistPendingIntent, readDrafts, saveDraft } from '../platform/storage';
 import { AppStore } from './app-store';
+import { LiveSessionController } from './live-event-stream';
 import { ATTENTION_POLICY } from '../platform/presence';
 
 const config: AppConfig = {
@@ -8539,10 +8540,7 @@ describe('live voice session control', () => {
   };
 
   const receiveLiveEvent = (store: AppStore, event: string, data: object): void => {
-    (store.liveStore as unknown as { applyEvent(event: string, data: object): void }).applyEvent(
-      event,
-      data,
-    );
+    store.liveStore.bindController(LiveSessionController).applyEvent(event, data);
   };
 
   const openCall = (store: AppStore, liveId = 'live-1') => {

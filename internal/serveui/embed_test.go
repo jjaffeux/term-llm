@@ -255,9 +255,10 @@ func TestProductionBundleSizeBudgets(t *testing.T) {
 		// eligibility, and upload transport stay in lazy chunks) brings the build
 		// to 548.21/165.98 kB. Keep the raw cap; raise gzip for that delta only.
 		// Shared runtime resolution, guarded catalog commits and explicit Auto
-		// take 545.95/166.17 to 549.41/167.13 kB. Keep the raw cap. The
-		// extension-only API is separately bounded and stays off this graph.
-		"dist/app.js":                      {raw: 550_600, gzip: 167_650},
+		// take 545.95/166.17 to 549.41/167.13 kB. Moving composer completions,
+		// live-voice session runtime, and branch creation operations into lazy
+		// chunks brings dist/app.js down to 533.23/162.3 kB.
+		"dist/app.js":                      {raw: 538_000, gzip: 164_500},
 		"dist/chunks/FilePreviewModal.js":  {raw: 9_600, gzip: 3_800},
 		"dist/assets/FilePreviewModal.css": {raw: 4_800, gzip: 1_500},
 		"dist/chunks/branch-progress.js":   {raw: 7_700, gzip: 2_800},
@@ -376,8 +377,11 @@ func TestProductionBundleSizeBudgets(t *testing.T) {
 		// the preview modal sheet stays lazy above.
 		// Sticky .transcript-jump-banner positioning adds ~100 raw bytes: 122.10/25.13 kB.
 		// The sidebar's Hub breadcrumb link takes it from 122.08/25.18 to
-		// 122.44/25.25 kB. Leave room for a few more small rules.
-		"dist/app.css": {raw: 124_000, gzip: 25_500},
+		// 122.44/25.25 kB. Moving runtime-menu and the remaining lazy-only
+		// popover, branching, panel, modal, transcript, composer, and
+		// completion-menu rules into their lazy feature sheets brings it to
+		// 97.23/20.4 kB.
+		"dist/app.css": {raw: 99_500, gzip: 21_200},
 		// Measured after the completed standalone port: 67.7/21.5 KiB JS and
 		// 16.7/4.1 KiB CSS. These limits retain modest growth headroom without
 		// allowing chat-only rendering dependencies into the Hub graph. The
@@ -526,12 +530,27 @@ func TestPathNotesAssetsRemainLazy(t *testing.T) {
 func TestLazyFeatureStylesStayOutOfAppCSS(t *testing.T) {
 	for _, asset := range []struct{ lazy, marker string }{
 		{"dist/assets/Panels.css", ".diff-comment-send-menu"},
+		{"dist/assets/Panels.css", ".diff-row"},
+		{"dist/assets/Panels.css", ".plan-progress-track"},
 		{"dist/assets/syntax-highlight.css", ".hljs-keyword"},
 		{"dist/assets/Worktrees.css", ".worktree-option-summary"},
+		{"dist/assets/Worktrees.css", ".worktree-modal"},
 		{"dist/assets/project-modals.css", ".project-browser-row"},
+		{"dist/assets/project-modals.css", ".project-assign-modal"},
 		{"dist/assets/SideQuestionModal.css", ".side-question-starters"},
+		{"dist/assets/SideQuestionModal.css", ".side-question-modal"},
 		{"dist/assets/UnconfirmedSends.css", ".unconfirmed-send-summary"},
 		{"dist/assets/FilePreviewModal.css", ".file-preview-gutter"},
+		{"dist/assets/popover-scroll.css", ".chip-popover"},
+		{"dist/assets/BranchModals.css", ".branch-tree-modal"},
+		{"dist/assets/ApprovalsModal.css", ".approval-mode-options"},
+		{"dist/assets/GoalModal.css", ".goal-objective-input"},
+		{"dist/assets/CommitModal.css", ".commit-modal"},
+		{"dist/assets/widget-details.css", ".widgets-modal"},
+		{"dist/assets/ToolDetails.css", ".tool-failure-reason"},
+		{"dist/assets/CompactionPanels.css", ".compaction-status"},
+		{"dist/assets/ComposerCompletions.css", ".slash-command-menu"},
+		{"dist/chunks/katex.css", ".katex-display"},
 	} {
 		eager, err := testBuildAsset("dist/app.css")
 		must.NoErr(t, err)
@@ -539,6 +558,19 @@ func TestLazyFeatureStylesStayOutOfAppCSS(t *testing.T) {
 		must.NoErr(t, err)
 		if bytes.Contains(eager, []byte(asset.marker)) || !bytes.Contains(lazy, []byte(asset.marker)) {
 			t.Errorf("%s must appear only in %s, not dist/app.css", asset.marker, asset.lazy)
+		}
+	}
+	for _, asset := range []struct{ lazy, marker string }{
+		{"dist/chunks/ComposerCompletions.js", "Composer completions"},
+		{"dist/chunks/branch-operations.js", "Branch response did not identify the new conversation path."},
+		{"dist/chunks/live-event-stream.js", "Live voice reported an error."},
+	} {
+		eager, err := testBuildAsset("dist/app.js")
+		must.NoErr(t, err)
+		lazy, err := testBuildAsset(asset.lazy)
+		must.NoErr(t, err)
+		if bytes.Contains(eager, []byte(asset.marker)) || !bytes.Contains(lazy, []byte(asset.marker)) {
+			t.Errorf("%s must appear only in %s, not dist/app.js", asset.marker, asset.lazy)
 		}
 	}
 }

@@ -1,3 +1,4 @@
+import '../styles/features/goal-modal.css';
 import { useRef, useState } from 'preact/hooks';
 import { useStore } from '../app/context';
 import { errorMessage } from '../domain/text';

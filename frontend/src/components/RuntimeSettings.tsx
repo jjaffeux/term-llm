@@ -1,3 +1,4 @@
+import '../styles/features/chip-popover.css';
 import '../styles/features/runtime-menu.css';
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';

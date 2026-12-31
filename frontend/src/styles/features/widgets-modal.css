@@ -1,6 +1,26 @@
 /* Widgets launcher. Loaded with the lazy chunk of components/WidgetsModal.tsx and widget-details.tsx, after app.css;
    rules that tie with a later app.css rule on the same element stay in app.css. */
 
+.modal.widgets-modal {
+  width: min(45rem, 100%);
+  max-height: min(84dvh, 45rem);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+}
+
+.widget-card-icon svg {
+  width: 1.08rem;
+  height: 1.08rem;
+}
+
+.widgets-modal-footer svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
 .widgets-modal .modal-title-row {
   flex: 0 0 auto;
   margin: 0;
