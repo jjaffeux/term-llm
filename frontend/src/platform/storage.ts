@@ -31,6 +31,7 @@ export const STORAGE_BASE_KEYS = {
   sidebarView: 'term_llm_sidebar_view',
   lastProject: 'term_llm_last_project',
   webMCPSessions: 'term_llm_webmcp_sessions',
+  webMCPAutomatic: 'term_llm_webmcp_automatic',
   webMCPDefault: 'term_llm_webmcp_default',
   /** Read once to migrate opt-outs stored before page tools were off by default. */
   webMCPLegacyDisabledSessions: 'term_llm_webmcp_disabled_sessions',
@@ -64,7 +65,12 @@ export function storageKeys(hub: HubContext | null): StorageKeys {
 }
 
 /** Per-node choices that must not be inherited from unscoped storage. */
-const NODE_ONLY: ReadonlySet<StorageName> = new Set(['token', 'webMCPSessions', 'webMCPDefault']);
+const NODE_ONLY: ReadonlySet<StorageName> = new Set([
+  'token',
+  'webMCPSessions',
+  'webMCPAutomatic',
+  'webMCPDefault',
+]);
 
 const LEGACY_ARCHIVED_SESSIONS_KEY = 'term_llm_show_hidden_sessions';
 const SIDEBAR_GEOMETRY_MIGRATED_KEY = 'term_llm_sidebar_geometry_migrated';

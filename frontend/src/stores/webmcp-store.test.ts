@@ -113,6 +113,19 @@ describe('WebMCPStore', () => {
     expect(new WebMCPStore(services(), fakeHost().host).enabledFor('s1')).toBe(false);
   });
 
+  it('keeps explicit choices when automatic first-send pins rotate out', async () => {
+    const store = await loaded(fakeHost().host);
+    store.setEnabled('draft_1', true);
+    store.rekey('draft_1', 'selected');
+    store.setEnabled('other', false);
+    for (let i = 0; i < 201; i++) store.definitions(`chat-${i}`);
+    const reopened = await loaded(fakeHost().host);
+    expect(reopened.definitions('selected')).toHaveLength(1);
+    reopened.setEnabled('another', true);
+    expect(reopened.enabledFor('other')).toBe(false);
+    expect(reopened.enabledFor('chat-200')).toBe(false);
+  });
+
   it('makes the last choice the default for new conversations', async () => {
     const store = await loaded(fakeHost().host);
     store.setEnabled('s1', true);
@@ -153,13 +166,16 @@ describe('WebMCPStore', () => {
     expect(store.enabledFor('draft_1')).toBe(false); // falls back to the default again
     store.rekey('draft_missing', 's2');
     expect(store.enabledFor('s2')).toBe(false);
+  });
 
+  it('does not overwrite a durable choice when a late draft handoff arrives', () => {
+    const store = new WebMCPStore(services(), fakeHost().host);
     store.setEnabled('draft_3', true);
+    store.setEnabled('s1', false);
     store.rekey('draft_3', 's1');
-    const stored = JSON.parse(localStorage.getItem(storageKeys(null).webMCPSessions)!);
-    expect(stored).toEqual([
-      ['draft_2', false],
-      ['s1', true],
+    expect(store.enabledFor('s1')).toBe(false);
+    expect(JSON.parse(localStorage.getItem(storageKeys(null).webMCPSessions)!)).toEqual([
+      ['s1', false],
     ]);
   });
 

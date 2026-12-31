@@ -108,7 +108,7 @@ export interface RunEngineHost {
   pendingMCPSelection: (sessionId: string) => Promise<boolean> | undefined;
   contextPolicy: (sessionId: string) => Readonly<ContextPolicyRequest> | undefined;
   rekeyMCP: (oldId: string, newId: string) => void;
-  clientTools: ClientToolBridge;
+  clientTools: ClientToolBridge & { rekey(oldId: string, newId: string): void };
 }
 
 /** Owns response creation, transport, recovery, intents, steering, and run projections. */
@@ -818,6 +818,9 @@ export class RunEngine {
       return;
     }
     if (newSession) {
+      // Own the choice before offering tools, even if none are available. Like
+      // the pending send, it now belongs to the provisional conversation.
+      this.host.clientTools.rekey(composerDraftId, sessionId);
       this.sessionStore.prepend(session);
       this.sessionStore.activate(session);
       // Ownership transferred only after the pending intent is durable.
@@ -1055,7 +1058,7 @@ export class RunEngine {
           if (stopped) this.setStop(sessionId);
           options?.onTransportFailed?.(error);
           if (continuationOf) this.retireIntent(sessionId, clientMessageId);
-          else this.rollbackOptimisticIntent(sessionId, clientMessageId);
+          else this.removeOptimisticIntent(sessionId, clientMessageId);
           this.failRun(sessionId, error);
           input.restoreDraft?.();
           this.supervisors.retire(streamOwner);
@@ -1376,7 +1379,7 @@ export class RunEngine {
     if (stop?.phase === 'unconfirmed' && stop.clientMessageId) this.setStop(sessionId);
     for (const intent of this.pendingIntents.peek()[sessionId] || [])
       if (intent.state === 'unconfirmed' && intent.kind !== 'steering')
-        this.rollbackOptimisticIntent(sessionId, intent.clientMessageId);
+        this.removeOptimisticIntent(sessionId, intent.clientMessageId);
     if (this.runs.peek()[sessionId]?.run.status === 'unconfirmed') this.dropRun(sessionId);
   }
 
@@ -1411,6 +1414,7 @@ export class RunEngine {
     const merged = this.sessionStore.mergeSession(duplicate, updated);
     this.sessionStore.replace([merged, ...remaining]);
     this.host.rekeyMCP(oldID, id);
+    this.host.clientTools.rekey(oldID, id);
     this.sessionStore.rekeyRecent(oldID, merged);
     const projection = this.runs.value[oldID];
     const next = { ...this.runs.value };
@@ -2513,7 +2517,7 @@ export class RunEngine {
     await cancelSteering(this, id);
   }
 
-  private rollbackOptimisticIntent(sessionId: string, clientMessageId: string): void {
+  private removeOptimisticIntent(sessionId: string, clientMessageId: string): void {
     batch(() => {
       this.sessionStore.update(sessionId, (session) => ({
         ...session,
@@ -2635,7 +2639,39 @@ export class RunEngine {
     };
   }
 
+  confirmIntent(sessionId: string, clientMessageId: string): void {
+    this.confirmDraftIntents(sessionId, new Set([clientMessageId]));
+    if (
+      this.pendingIntents
+        .peek()
+        [sessionId]?.some((intent) => intent.clientMessageId === clientMessageId)
+    )
+      this.retireIntent(sessionId, clientMessageId);
+  }
+
+  private confirmDraftIntents(sessionId: string, committed: ReadonlySet<string>): void {
+    if (!committed.size || sessionId.startsWith('draft_')) return;
+    // After reload, only the server's committed message identifies which
+    // durable conversation owns a pending first send's preference.
+    for (const [provisionalId, intents] of Object.entries(this.pendingIntents.peek())) {
+      if (!provisionalId.startsWith('draft_') || this.supervisors.current(provisionalId)) continue;
+      for (const intent of intents) {
+        if (intent.kind || !committed.has(intent.clientMessageId)) continue;
+        this.host.clientTools.rekey(provisionalId, sessionId);
+        this.removeOptimisticIntent(provisionalId, intent.clientMessageId);
+      }
+    }
+  }
+
   retireCommittedIntents(sessionId: string, messages: Message[]): void {
+    this.confirmDraftIntents(
+      sessionId,
+      new Set(
+        messages.flatMap((message) =>
+          message.role === 'user' && message.clientMessageId ? [message.clientMessageId] : [],
+        ),
+      ),
+    );
     const committed = new Set(
       messages
         .map((message) => message.clientMessageId)

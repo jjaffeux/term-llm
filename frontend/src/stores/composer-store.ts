@@ -75,7 +75,7 @@ export class ComposerStore {
   private readonly attachmentGenerations = new Map<string, number>();
   private readonly uploadAborts = new Map<string, AbortController>();
   private currentDraftRev = 0;
-  private newDraftID: string;
+  private readonly newDraftID = signal('');
   private requestedDraftID = '';
   private runtimeDraftID = `draft_${uuid()}`;
   // Strictly in-memory dictation handover audio for the current composer draft.
@@ -88,7 +88,7 @@ export class ComposerStore {
     private readonly host: ComposerStoreHost,
   ) {
     const storedDraftID = services.storage.getItem(services.keys.draftSessionActive) || '';
-    this.newDraftID = storedDraftID.startsWith('draft:') ? storedDraftID : `draft:${uuid()}`;
+    this.newDraftID.value = storedDraftID.startsWith('draft:') ? storedDraftID : `draft:${uuid()}`;
     this.disposeHandoverWatcher = effect(() => {
       const value = this.prompt.value;
       if (this.dictationHandover) this.syncDictationHandover(this.ownerKey(), value);
@@ -142,11 +142,16 @@ export class ComposerStore {
   }
 
   storageId(): string {
-    return this.host.activeSessionId.peek() || this.newDraftID;
+    return this.host.activeSessionId.peek() || this.newDraftID.peek();
   }
 
   runtimeDraftId(): string {
     return this.runtimeDraftID;
+  }
+
+  /** Stable identity for draft preferences, even while a provisional session is active. */
+  draftPreferenceId(): string {
+    return this.newDraftID.value;
   }
 
   /** Makes the next `beginNewDraft` open this new-chat draft. */
@@ -158,12 +163,13 @@ export class ComposerStore {
     this.dictationHandover = null;
     const requested = this.requestedDraftID;
     this.requestedDraftID = '';
-    if (fromSession || (requested && requested !== this.newDraftID)) {
-      this.newDraftID = `draft:${uuid()}`;
+    let next = this.newDraftID.peek();
+    if (fromSession || (requested && requested !== next)) {
+      next = `draft:${uuid()}`;
       this.runtimeDraftID = `draft_${uuid()}`;
       this.currentDraftRev = 0;
     }
-    if (requested) this.newDraftID = requested;
+    if (requested) next = requested;
     // Opening a conversation clears the active-draft pointer, so returning to
     // a new chat resumes this project's unsent draft instead of orphaning it.
     else if (!this.services.storage.getItem(this.services.keys.draftSessionActive)) {
@@ -176,9 +182,10 @@ export class ComposerStore {
         )
           ? legacyID
           : '');
-      if (resumable) this.newDraftID = resumable;
+      if (resumable) next = resumable;
     }
-    this.services.storage.setItem(this.services.keys.draftSessionActive, this.newDraftID);
+    this.newDraftID.value = next;
+    this.services.storage.setItem(this.services.keys.draftSessionActive, next);
   }
 
   /**

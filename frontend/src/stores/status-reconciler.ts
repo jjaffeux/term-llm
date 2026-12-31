@@ -48,7 +48,7 @@ export interface StatusReconcilerHost {
   refreshSessionMessages: (sessionId: string, targetRev?: number) => Promise<void>;
   syncSessionMessagesForAttach: (sessionId: string, targetRev?: number) => Promise<void>;
   refreshDiffComments: (sessionId: string) => Promise<void>;
-  retireIntent: (sessionId: string, clientMessageId?: string) => void;
+  confirmIntent: (sessionId: string, clientMessageId: string) => void;
   stoppedResponseCount: () => number;
   isLocallyStopped: (responseId: string) => boolean;
   clearLocallyStopped: (responseId: string) => void;
@@ -283,8 +283,8 @@ export class StatusReconciler {
           projectedRun?.responseId.startsWith('pending_') &&
           ['connecting', 'checking'].includes(projectedRun.status),
         );
-        if (serverActiveResponseId && matchesPendingIntent) {
-          followUps.push(() => this.host.retireIntent(session.id, committedClientMessageId));
+        if (serverActiveResponseId && committedClientMessageId) {
+          followUps.push(() => this.host.confirmIntent(session.id, committedClientMessageId));
         }
         const stoppedResponseId = this.host.runs.peek()[session.id]?.run.responseId || '';
         const stoppedServerResponse = Boolean(

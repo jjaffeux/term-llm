@@ -54,7 +54,7 @@ export interface WebMCPAccess {
 const OWNER_ACCESS: WebMCPAccess = { allowed: signal(true), linked: signal(false) };
 
 /** A conversation's own page-tools choice, oldest first. */
-type SessionChoice = [sessionId: string, enabled: boolean];
+type SessionChoice = [sessionId: string, enabled: boolean, automatic?: boolean];
 
 /**
  * Page-provided (WebMCP) tools. They appear in the MCP dialog as one more
@@ -150,16 +150,19 @@ export class WebMCPStore implements ClientToolBridge {
     this.remember(sessionId, enabled);
   }
 
-  /** A draft conversation became durable: carry its choice over. */
+  /** Moves a choice as a saved draft becomes provisional and then durable. */
   rekey(oldId: string, newId: string): void {
-    if (!oldId || !newId) return;
+    if (!oldId || !newId || oldId === newId) return;
     const stored = this.storedChoices();
     const choice = stored.find(([id]) => id === oldId);
     if (!choice) return;
-    this.persistChoices([
-      ...stored.filter(([id]) => id !== oldId && id !== newId),
-      [newId, choice[1]],
-    ]);
+    const remaining = stored.filter(([id]) => id !== oldId);
+    // A late receipt must not replace a choice the user already made there.
+    this.persistChoices(
+      remaining.some(([id, , automatic]) => id === newId && !automatic)
+        ? remaining
+        : [...remaining.filter(([id]) => id !== newId), [newId, choice[1], choice[2]]],
+    );
   }
 
   /**
@@ -174,7 +177,8 @@ export class WebMCPStore implements ClientToolBridge {
     this.enabledFor(sessionId);
     const choice = this.storedChoices().find(([id]) => id === sessionId);
     const enabled = choice ? choice[1] : !linked && this.storedDefault();
-    if (sessionId && !choice) this.remember(sessionId, enabled);
+    // Linked chats have no mutable default. Automatic off entries only evict real choices.
+    if (sessionId && !choice && !linked) this.remember(sessionId, enabled, true);
     return enabled ? clientToolDefinitions(this.tools.value, this.providerName.value) : [];
   }
 
@@ -215,23 +219,29 @@ export class WebMCPStore implements ClientToolBridge {
   }
 
   /** Records one conversation's choice, starting from storage so another tab's isn't lost. */
-  private remember(sessionId: string, enabled: boolean): void {
+  private remember(sessionId: string, enabled: boolean, automatic = false): void {
     this.persistChoices([
       ...this.storedChoices().filter(([id]) => id !== sessionId),
-      [sessionId, enabled],
+      [sessionId, enabled, automatic],
     ]);
   }
 
   private storedChoices(): SessionChoice[] {
     const stored = readJSON<unknown>(this.services.storage, this.services.keys.webMCPSessions, []);
     if (!Array.isArray(stored)) return [];
-    return stored.filter(
-      (entry): entry is SessionChoice =>
-        Array.isArray(entry) &&
-        entry.length === 2 &&
-        typeof entry[0] === 'string' &&
-        typeof entry[1] === 'boolean',
-    );
+    // Keep the existing pair format readable by older clients. The side index
+    // affects eviction only; missing metadata protects pre-upgrade choices.
+    const ids = readJSON<unknown>(this.services.storage, this.services.keys.webMCPAutomatic, []);
+    const automatic = new Set(Array.isArray(ids) ? ids : []);
+    return stored
+      .filter(
+        (entry): entry is SessionChoice =>
+          Array.isArray(entry) &&
+          entry.length === 2 &&
+          typeof entry[0] === 'string' &&
+          typeof entry[1] === 'boolean',
+      )
+      .map(([id, enabled]) => [id, enabled, automatic.has(id)]);
   }
 
   private storedDefault(): boolean {
@@ -241,8 +251,21 @@ export class WebMCPStore implements ClientToolBridge {
   }
 
   private persistChoices(choices: SessionChoice[]): void {
-    const kept = choices.slice(-REMEMBERED_SESSIONS);
-    writeJSON(this.services.storage, this.services.keys.webMCPSessions, kept);
+    // A busy chat history must not displace explicit opt-ins or opt-outs.
+    const automatic = choices.filter((entry) => entry[2]).slice(-REMEMBERED_SESSIONS);
+    const explicit = choices.filter((entry) => !entry[2]).slice(-REMEMBERED_SESSIONS);
+    const kept = [...automatic, ...explicit];
+    const { storage, keys } = this.services;
+    writeJSON(
+      storage,
+      keys.webMCPSessions,
+      kept.map(([id, enabled]) => [id, enabled]),
+    );
+    writeJSON(
+      storage,
+      keys.webMCPAutomatic,
+      automatic.map(([id]) => id),
+    );
     this.choices.value = kept;
   }
 
@@ -267,7 +290,9 @@ export class WebMCPStore implements ClientToolBridge {
         writeJSON(
           storage,
           keys.webMCPSessions,
-          [...optedOut, ...current].slice(-REMEMBERED_SESSIONS),
+          [...optedOut, ...current]
+            .slice(-REMEMBERED_SESSIONS)
+            .map(([id, enabled]) => [id, enabled]),
         );
     }
     storage.removeItem(keys.webMCPLegacyDisabledSessions);

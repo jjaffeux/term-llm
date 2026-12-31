@@ -508,7 +508,7 @@ export class AppStore {
       linked: this.linkedDevicesMode,
     });
     this.webMCP.start();
-    this.webMCPEnabled = computed(() => this.webMCP.enabledFor(this.mcpSessionId()));
+    this.webMCPEnabled = computed(() => this.webMCP.enabledFor(this.webMCPChoiceId()));
     this.worktreeStore = new WorktreeStore(this.services, {
       projectsEnabled: this.projectsEnabled,
       worktreesEnabled: this.worktreesEnabled,
@@ -579,10 +579,7 @@ export class AppStore {
           this.linkedDevicesMode.peek()
             ? undefined
             : this.extensionProjects.peek()?.contextPolicies.forSession(id),
-        rekeyMCP: (oldId, newId) => {
-          this.mcpStore.rekey(oldId, newId);
-          this.webMCP.rekey(oldId, newId);
-        },
+        rekeyMCP: (oldId, newId) => this.mcpStore.rekey(oldId, newId),
         clientTools: this.webMCP,
       },
     );
@@ -725,7 +722,8 @@ export class AppStore {
       syncSessionMessagesForAttach: (sessionId, targetRev) =>
         this.refreshSessionMessages(sessionId, targetRev, '', true),
       refreshDiffComments: (sessionId) => this.refreshDiffComments(sessionId),
-      retireIntent: (sessionId, clientMessageId) => this.retireIntent(sessionId, clientMessageId),
+      confirmIntent: (sessionId, clientMessageId) =>
+        this.runEngine.confirmIntent(sessionId, clientMessageId),
       stoppedResponseCount: () => this.locallyStoppedResponses.size,
       isLocallyStopped: (responseId) => this.locallyStoppedResponses.has(responseId),
       clearLocallyStopped: (responseId) => {
@@ -2170,11 +2168,10 @@ export class AppStore {
     this.mcpStore.dismissRemoved();
   }
   setWebMCPEnabled(enabled: boolean): void {
-    this.webMCP.setEnabled(this.mcpSessionId(), enabled);
+    this.webMCP.setEnabled(this.webMCPChoiceId(), enabled);
   }
-  /** The conversation MCP settings apply to: the active one, or the draft. */
-  private mcpSessionId(): string {
-    return this.activeSession.value?.id || this.composer.runtimeDraftId();
+  private webMCPChoiceId(): string {
+    return this.activeSession.value?.id || this.composer.draftPreferenceId();
   }
   async saveGoal(goal: Goal | { action: string }): Promise<void> {
     const sessionId = 'objective' in goal ? await this.materializeSession() : undefined;
@@ -2449,6 +2446,7 @@ export class AppStore {
     this.sessionCreating.value = true;
     this.sessionCreationPromise = (async () => {
       const draftID = this.composer.runtimeDraftId();
+      const choiceID = this.composer.draftPreferenceId();
       const projectID = this.activeProjectId.peek();
       const worktreeDir = this.selectedDraftWorktree.peek();
       const body: Record<string, unknown> = {
@@ -2474,6 +2472,7 @@ export class AppStore {
           id: draftID,
           messages: [],
         };
+        this.webMCP.rekey(choiceID, durable.id);
         this.sessionStore.prepend(provisional);
         this.sessionStore.activate(provisional);
         this.selectedDraftWorktree.value = '';
