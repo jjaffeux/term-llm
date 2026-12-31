@@ -1,14 +1,16 @@
-import type { TargetedEvent } from 'preact';
+import type { RefObject, TargetedEvent } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { useStore } from '../app/context';
 import { Icon, type IconName } from './Icon';
 import { useMenuKeyboard } from './Menu';
 
 export function ComposerAddMenu({
+  camera,
   canMCP,
   canGoal,
   canUseWorktrees,
 }: {
+  camera: RefObject<HTMLInputElement | null>;
   canMCP: boolean;
   canGoal: boolean;
   canUseWorktrees: boolean;
@@ -16,7 +18,6 @@ export function ComposerAddMenu({
   const store = useStore();
   const [open, setOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const camera = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useMenuKeyboard(open, () => setOpen(false), trigger);
   const canAttach = store.composer.attachmentsAllowed.value;

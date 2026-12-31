@@ -371,6 +371,7 @@ function ConversationComposer() {
   const runActive = store.runActive.value;
   const canStop = store.canStop.value;
   const canSteer = store.canSteer.value;
+  const camera = useRef<HTMLInputElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const actions = useRef<HTMLDivElement>(null);
   useBlurAfterPointer(actions, '.context-meter, .composer-runtime');
@@ -1375,7 +1376,12 @@ function ConversationComposer() {
               }
             }}
           />
-          <ComposerAddMenu canMCP={canMCP} canGoal={canGoal} canUseWorktrees={canUseWorktrees} />
+          <ComposerAddMenu
+            camera={camera}
+            canMCP={canMCP}
+            canGoal={canGoal}
+            canUseWorktrees={canUseWorktrees}
+          />
           <div ref={actions} class="composer-actions">
             {!store.selectionStore.headerLoading.value && (
               <>

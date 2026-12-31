@@ -5936,9 +5936,12 @@ describe('Preact-owned chat surfaces', () => {
     expect(store.liveStore.start).toHaveBeenCalledOnce();
   });
 
-  it('shows Live status and its stop control to a linked-device client', async () => {
-    const store = createStore();
-    store.linkedDevicesMode.value = true;
+  it('shows Live status, stop, and photo attachment to a linked-device client with uploads', async () => {
+    const store = createStore({ linkedDevicesScope: 'web-v1' });
+    (store as any).applyCapabilities({
+      linked_devices: { active: true, uploads: true },
+      attachments: { upload_refs: { version: 1 } },
+    });
     store.liveStore.applyCapability({
       enabled: true,
       transport: 'http_pcm',
@@ -5957,6 +5960,9 @@ describe('Preact-owned chat surfaces', () => {
     expect(await screen.findByRole('region', { name: 'Live voice' })).toBeInTheDocument();
     expect(await screen.findByText('Listening…')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
+    const camera = vi.spyOn(screen.getByLabelText('Take a photo'), 'click');
+    await userEvent.click(screen.getByRole('button', { name: 'Attach photo' }));
+    expect(camera).toHaveBeenCalledOnce();
     expect(screen.queryByRole('button', { name: 'Record voice message' })).toBeNull();
   });
 
