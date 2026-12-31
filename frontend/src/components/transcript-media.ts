@@ -172,6 +172,7 @@ export function gallerySource(
   if (!node) return;
   const item = { key: String(++galleryKey), src, type, name };
   gallerySources.set(node, item);
+  node.dataset.gallerySource = '';
   if (markable && isMarkableMediaURL(src)) markableGalleryItems.add(item);
 }
 
@@ -234,7 +235,7 @@ export function openMediaGallery(
   markableName?: string,
   commentAt?: number,
 ): void {
-  const items = [...document.querySelectorAll<HTMLElement>('.message-image-button')].flatMap(
+  const items = [...document.querySelectorAll<HTMLElement>('[data-gallery-source]')].flatMap(
     (node) => {
       const item = gallerySources.get(node);
       return item?.src ? [item] : [];

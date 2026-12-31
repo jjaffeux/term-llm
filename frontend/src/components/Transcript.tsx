@@ -32,16 +32,16 @@ import { AudioMedia } from './AudioMedia';
 import { useAttachmentPreview } from './useAttachmentPreview';
 import {
   bindTranscriptMedia,
-  canMarkMedia,
   editingInlineMedia,
   gallerySource,
-  isMarkableMediaURL,
   mediaWindowLimit,
-  mountToolImageMarkup,
   openMediaGallery,
   publishedMediaURL,
 } from './transcript-media';
 import { lazyComponent } from './lazyComponent';
+import { ToolImages } from './ToolImages';
+import { ViewedImages } from './ViewedImages';
+import { toolSegments } from '../domain/viewed-images';
 import { Icon, type IconName } from './Icon';
 import { CompactionDivider, LazyCompactionStatus, LazyHistoryTooLarge } from './CompactionDivider';
 import { HISTORY_TOO_LARGE } from '../domain/compaction';
@@ -241,45 +241,6 @@ export function OrderedToolOutput({ tool }: { tool: ToolCall }) {
           </pre>
         ) : null,
       )}
-    </div>
-  );
-}
-
-function ToolImages({
-  tool,
-  images = tool.images,
-  label,
-}: {
-  tool: ToolCall;
-  images?: string[];
-  label?: string;
-}) {
-  const store = useStore();
-  const canMark = canMarkMedia(store);
-  if (!images?.length) return null;
-  return (
-    <div class="tool-legacy-images">
-      {images.map((raw) => {
-        const src = rebaseHubAssetURL(store.config, raw);
-        const name = label || `${tool.name} output`;
-        const markable = tool.status === 'done' && isMarkableMediaURL(src);
-        return (
-          <span
-            class="frame-markup-media"
-            key={src}
-            ref={(node) => mountToolImageMarkup(store, node, name, canMark && markable)}
-          >
-            <button
-              class="message-image-button"
-              type="button"
-              ref={(node) => gallerySource(node, src, 'image', name, markable)}
-              onClick={() => openMediaGallery(store, src, 'image')}
-            >
-              <img src={src} alt={name} loading="lazy" />
-            </button>
-          </span>
-        );
-      })}
     </div>
   );
 }
@@ -662,7 +623,7 @@ function suppressedTool(tool: ToolCall): boolean {
   return tool.name === 'update_plan' && tool.status === 'done' && tool.resultStatus !== 'error';
 }
 
-function ToolGroup({
+function ToolSegments({
   tools,
   resolveMedia,
   scripts,
@@ -672,6 +633,27 @@ function ToolGroup({
   scripts?: ScriptRow;
 }) {
   const visible = tools.filter((tool) => !tool.parentToolCallId && !suppressedTool(tool));
+  return (
+    <>
+      {toolSegments(visible).map((segment, index) => (
+        <Fragment key={index}>
+          <ToolGroup visible={segment.tools} resolveMedia={resolveMedia} scripts={scripts} />
+          <ViewedImages images={segment.images} />
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+function ToolGroup({
+  visible,
+  resolveMedia,
+  scripts,
+}: {
+  visible: ToolCall[];
+  resolveMedia: MarkdownMediaResolver;
+  scripts?: ScriptRow;
+}) {
   const store = useStore();
   const [expanded, setExpanded] = useState(store.thinking.detailsExpanded.value);
   const detailsEpoch = store.thinking.detailsEpoch.value;
@@ -681,7 +663,6 @@ function ToolGroup({
     setVisited(true);
     setExpanded((value) => !value);
   }, []);
-  if (!visible.length) return null;
   const single = visible.length === 1;
   const spawnTitles =
     !single && (expanded || visited) ? groupSpawnTitles(store, visible) : undefined;
@@ -1144,7 +1125,7 @@ const MessageRow = memo(function MessageRow({
         data-durable-id={message.durableRowId}
         data-durable-ids={((message.durableSourceRowIds as Array<string | number>) || []).join(' ')}
       >
-        <ToolGroup tools={message.tools || []} resolveMedia={resolveMedia} scripts={scripts} />
+        <ToolSegments tools={message.tools || []} resolveMedia={resolveMedia} scripts={scripts} />
       </div>
     );
   if (message.role === 'compaction' || message.role === 'compaction-boundary')
