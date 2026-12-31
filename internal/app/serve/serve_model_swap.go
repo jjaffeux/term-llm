@@ -82,7 +82,7 @@ func (s *serveServer) persistedRuntimeSettings(ctx context.Context, sessionID st
 	}
 	provider := strings.TrimSpace(sess.ProviderKey)
 	if provider == "" {
-		provider = appruntime.ResolveSessionProviderKey(s.cfgRef, sess)
+		provider = appruntime.ResolveSessionProviderKey(s.currentConfig(), sess)
 	}
 	if provider == "" {
 		provider = strings.TrimSpace(defaultProvider)

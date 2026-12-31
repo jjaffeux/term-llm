@@ -60,8 +60,13 @@ func ResolveSessionProviderKey(cfg *config.Config, sess *session.Session) string
 		}
 		return ""
 	}
-	if known := resolveKnownProvider(sess.ProviderKey); known != "" {
-		return known
+	if key := strings.TrimSpace(sess.ProviderKey); key != "" {
+		if known := resolveKnownProvider(key); known != "" {
+			return known
+		}
+		// A removed account must fail by its own key, not silently switch to
+		// the built-in login suggested by its display name.
+		return key
 	}
 	display := strings.TrimSpace(sess.Provider)
 	if display == "" {

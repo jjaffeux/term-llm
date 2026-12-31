@@ -23,8 +23,17 @@ func StarterIDs(cfg *config.Config, provider string) []string {
 // RefreshBehind is RefreshShared, except that when key has no fresh rows and
 // the caller has saved ones, it returns those at once and lists in the
 // background for the next call.
-func (c *RowCache) RefreshBehind(ctx context.Context, key string, saved []core.ModelInfo, list ListFunc) ([]core.ModelInfo, error) {
-	if _, fresh, closed := c.snapshot(key, time.Now()); fresh || closed || len(saved) == 0 {
+func (c *RowCache) RefreshBehind(ctx context.Context, key string, loadSaved func() []core.ModelInfo, list ListFunc) ([]core.ModelInfo, error) {
+	if loadSaved == nil {
+		return c.RefreshShared(ctx, key, list)
+	}
+	if rows, fresh, closed := c.snapshot(key, time.Now()); closed {
+		return nil, context.Canceled
+	} else if fresh {
+		return rows, nil
+	}
+	saved := loadSaved()
+	if len(saved) == 0 {
 		return c.RefreshShared(ctx, key, list)
 	}
 	// Close waits for the listing once it starts; the caller bounds list.

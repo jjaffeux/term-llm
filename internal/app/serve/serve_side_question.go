@@ -186,7 +186,7 @@ func (s *serveServer) runtimeForSideQuestion(ctx context.Context, sessionID stri
 	}
 	providerKey := strings.TrimSpace(meta.ProviderKey)
 	if providerKey == "" {
-		providerKey = appruntime.ResolveSessionProviderKey(s.cfgRef, meta)
+		providerKey = appruntime.ResolveSessionProviderKey(s.currentConfig(), meta)
 	}
 	model, effort := normalizeProviderModelEffort(providerKey, meta.Model, meta.ReasoningEffort)
 	mode, _, err := validateResponseReasoningMode(providerKey, model, meta.ReasoningMode, strings.TrimSpace(meta.ReasoningMode) != "")

@@ -2,10 +2,14 @@ package modelcatalog
 
 import (
 	"context"
+	"strconv"
 	"sync"
 
 	"golang.org/x/sync/singleflight"
 
+	"github.com/term-llm/term-llm/internal/app/runtime"
+	"github.com/term-llm/term-llm/internal/config"
+	"github.com/term-llm/term-llm/internal/llm"
 	"github.com/term-llm/term-llm/internal/llm/core"
 )
 
@@ -13,9 +17,53 @@ import (
 // allowing different provider names to construct in parallel and callers to
 // cancel promptly. Its zero value is ready to use.
 type ProviderFlight struct {
-	mu    sync.Mutex
-	gate  flightGate
-	group singleflight.Group
+	mu       sync.Mutex
+	gate     flightGate
+	group    singleflight.Group
+	epoch    uint64
+	versions map[string]uint64
+}
+
+// Epoch captures the configuration generation before building a runtime,
+// even when its effective provider isn't known until after construction.
+func (f *ProviderFlight) Epoch() uint64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.epoch
+}
+
+// ChangedSince reports whether this connection changed after epoch.
+func (f *ProviderFlight) ChangedSince(name string, epoch uint64) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.versions[name] > epoch
+}
+
+// Key scopes shared builds and row refreshes to a single connection version.
+func (f *ProviderFlight) Key(name string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.keyLocked(name)
+}
+
+func (f *ProviderFlight) keyLocked(name string) string {
+	if version := f.versions[name]; version != 0 {
+		return name + "\x00" + strconv.FormatUint(version, 10)
+	}
+	return name
+}
+
+// Invalidate starts a new generation and returns the retired row cache key.
+func (f *ProviderFlight) Invalidate(name string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	key := f.keyLocked(name)
+	if f.versions == nil {
+		f.versions = make(map[string]uint64)
+	}
+	f.epoch++
+	f.versions[name] = f.epoch
+	return key
 }
 
 func (f *ProviderFlight) isClosed() bool {
@@ -119,4 +167,20 @@ func CleanupProvider(p core.Provider) {
 	if cleaner, ok := p.(interface{ CleanupMCP() }); ok {
 		cleaner.CleanupMCP()
 	}
+}
+
+// BuildProvider constructs a discovery client without mutating the live snapshot.
+func BuildProvider(cfg *config.Config, name string, build func(*config.Config, string, string) (core.Provider, error)) (core.Provider, error) {
+	// Listing is discovery, not inference. A restricted provider can be
+	// constructed with a permitted model even if its default is blocked.
+	var model string
+	if err := llm.CheckProviderModelAllowed(cfg, name, ""); err != nil {
+		if allowed := llm.ProviderAllowedModelIDs(cfg, name); len(allowed) != 0 {
+			model = allowed[0]
+		}
+	}
+	if build == nil {
+		build = llm.NewProviderWithoutLogin
+	}
+	return build(runtime.CloneConfig(cfg), name, model)
 }

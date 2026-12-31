@@ -2,6 +2,7 @@ package config
 
 import (
 	"cmp"
+	"fmt"
 	"maps"
 
 	"gopkg.in/yaml.v3"
@@ -21,9 +22,25 @@ type ProviderEdit struct {
 
 type ApplyChange func(*Config)
 
+// Refuse writes that would replace an alias or change a shared value in
+// another provider. Unrelated entries can still use anchors and aliases.
+func editProviderFile(name string, edit func(providers *yaml.Node) (bool, error)) error {
+	return editConfigFile(func(root *yaml.Node) (bool, error) {
+		providers, err := lookupOptionalMapping(root, "providers", true)
+		if err != nil || guardMappingNode(root, true) != nil {
+			return false, fmt.Errorf("providers can only be edited in the config file")
+		}
+		entry, err := lookupOptionalMapping(providers, name, true)
+		if err != nil || guardSubtreeNoAnchorsOrAliases(entry) != nil {
+			return false, fmt.Errorf("%s can only be edited in the config file", name)
+		}
+		return edit(childMapping(root, "providers"))
+	})
+}
+
 func EditProvider(name string, e ProviderEdit) (ApplyChange, error) {
-	err := editConfigFile(func(root *yaml.Node) (bool, error) {
-		entry := childMapping(childMapping(root, "providers"), name)
+	err := editProviderFile(name, func(providers *yaml.Node) (bool, error) {
+		entry := childMapping(providers, name)
 		var values []configValue
 		for _, v := range []configValue{{"type", string(e.Type)}, {"account", e.Account}, {"model", e.Model}, {"api_key", e.APIKey}, {"env." + ClaudeTokenEnv, e.Token}} {
 			if v.value != "" {
@@ -68,8 +85,7 @@ func (e ProviderEdit) apply(entry ProviderConfig) ProviderConfig {
 func RemoveProvider(name string) (ApplyChange, error) {
 	_, builtin := BuiltinProvider(name)
 	deleted := false
-	err := editConfigFile(func(root *yaml.Node) (bool, error) {
-		providers := childMapping(root, "providers")
+	err := editProviderFile(name, func(providers *yaml.Node) (bool, error) {
 		entry := childMapping(providers, name)
 		deleteMappingKey(entry, "api_key")
 		deleteMappingKey(entry, "display_name")

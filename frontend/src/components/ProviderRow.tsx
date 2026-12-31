@@ -125,7 +125,7 @@ export function ProviderRow({
           code={provider.sign_in_code}
           onReply={
             provider.sign_in_reply
-              ? (reply) => void run({ op: 'reply_sign_in', provider: id, code: reply })
+              ? (reply) => run({ op: 'reply_sign_in', provider: id, code: reply })
               : undefined
           }
           key={url}

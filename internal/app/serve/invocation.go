@@ -6,6 +6,7 @@ import (
 	appmemory "github.com/term-llm/term-llm/internal/app/memory"
 	"github.com/term-llm/term-llm/internal/app/runtime"
 	runapproval "github.com/term-llm/term-llm/internal/app/runtime/approval"
+	"github.com/term-llm/term-llm/internal/app/serve/providersettings"
 	"github.com/term-llm/term-llm/internal/config"
 )
 
@@ -35,6 +36,7 @@ type FlagState struct {
 // validation and configuration loading, preserving their diagnostic precedence.
 type Invocation struct {
 	Flags           FlagState
+	ProviderUsage   providersettings.UsageLookup
 	Stdout          io.Writer
 	Stderr          io.Writer
 	ResolveApproval func(*config.Config) (runapproval.ResolvedMode, error)

@@ -25,7 +25,7 @@ func (s *serveServer) handleSessionRuntimeCompact(w http.ResponseWriter, r *http
 	}
 	providerKey := strings.TrimSpace(sess.ProviderKey)
 	if providerKey == "" {
-		providerKey = appruntime.ResolveSessionProviderKey(s.cfgRef, sess)
+		providerKey = appruntime.ResolveSessionProviderKey(s.currentConfig(), sess)
 	}
 	// Compaction can be the first UI action after a restart. Prepare the
 	// saved window before asking for a summary, just as for a normal turn.

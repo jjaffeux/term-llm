@@ -19,7 +19,7 @@ export function EditProvider({
   const [title] = useState(provider.display_name || id);
   const [name, setName] = useState(title);
   const [key, setKey] = useState('');
-  const [savedConfig, setSavedConfig] = useState('');
+  const [saved, setSaved] = useState<{ config: string; revision: string } | null>(null);
   const [config, setConfig] = useState('');
   const [loadError, setLoadError] = useState('');
   const { busy, error, run } = useProviderRequest(onRequest);
@@ -27,10 +27,10 @@ export function EditProvider({
     if (!custom) return;
     let current = true;
     requestProviderConfig(store.api, id).then(
-      ({ config: source }) => {
+      (snapshot) => {
         if (!current) return;
-        setSavedConfig(source);
-        setConfig(source);
+        setSaved(snapshot);
+        setConfig(snapshot.config);
       },
       (cause) => current && setLoadError(errorMessage(cause)),
     );
@@ -39,14 +39,14 @@ export function EditProvider({
     };
   }, [custom, id, store]);
   const save = async () => {
-    const saved = await run({
+    const success = await run({
       op: 'edit',
       provider: id,
       name: name.trim(),
       ...(key.trim() && { api_key: key.trim() }),
-      ...(config !== savedConfig && { config }),
+      ...(saved && config !== saved.config && { config, revision: saved.revision }),
     });
-    if (saved) onClose();
+    if (success) onClose();
   };
   return (
     <ProviderPanel title={title} error={error || loadError} onBack={onClose}>
@@ -72,7 +72,7 @@ export function EditProvider({
         {provider.api_key && !custom && (
           <ProviderKeyField value={key} saved={provider.configured} onInput={setKey} />
         )}
-        {savedConfig && <ProviderConfigField value={config} onInput={setConfig} />}
+        {saved && <ProviderConfigField value={config} onInput={setConfig} />}
         <button
           class="btn primary"
           type="submit"

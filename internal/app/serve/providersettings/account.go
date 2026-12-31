@@ -31,19 +31,21 @@ type Limit struct {
 
 func (h *Handler) account(ctx context.Context, id string) Account {
 	account := Account{Limits: []Limit{}}
-	p, ok := h.added(id)
+	cfg := h.config()
+	p, ok := addedProvider(cfg, id)
 	if !ok || !p.Configured {
 		return account
 	}
 	ctx, cancel := context.WithTimeout(ctx, accountTimeout)
 	defer cancel()
-	cfg := h.config()
 	var lookups sync.WaitGroup
-	lookups.Go(func() {
-		if report, err := h.Usage(ctx, cfg, id); err == nil && report != nil {
-			account.Limits = limits(report)
-		}
-	})
+	if h.Usage != nil {
+		lookups.Go(func() {
+			if report, err := h.Usage(ctx, cfg, id); err == nil && report != nil {
+				account.Limits = limits(report)
+			}
+		})
+	}
 	lookups.Go(func() { account.Name, _ = accountName(ctx, config.ProviderType(p.Type), cfg.Providers[id]) })
 	lookups.Wait()
 	return account

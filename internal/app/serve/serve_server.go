@@ -17,6 +17,7 @@ import (
 	"github.com/term-llm/term-llm/internal/app/serve/mentionsearch"
 	"github.com/term-llm/term-llm/internal/app/serve/modelcatalog"
 	"github.com/term-llm/term-llm/internal/app/serve/notification"
+	"github.com/term-llm/term-llm/internal/app/serve/providersettings"
 	"github.com/term-llm/term-llm/internal/app/serve/sharing"
 	serveshell "github.com/term-llm/term-llm/internal/app/serve/shell"
 	"github.com/term-llm/term-llm/internal/app/serve/voicehandover"
@@ -57,6 +58,7 @@ type serveServer struct {
 	liveCfg                  runtime.LiveConfig
 	agentChoices             webagents.Choices
 	providerCreds            llm.ProviderCredentialCache
+	providerUsage            providersettings.UsageLookup
 	store                    session.Store
 	sessionStore             runtime.SessionStoreOverrides
 	memoryPaths              appmemory.Paths

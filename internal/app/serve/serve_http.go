@@ -16,7 +16,6 @@ import (
 	"github.com/term-llm/term-llm/internal/app/serve/providersettings"
 	appserver "github.com/term-llm/term-llm/internal/app/serve/server"
 	"github.com/term-llm/term-llm/internal/app/serve/skillfiles"
-	appusage "github.com/term-llm/term-llm/internal/app/usage"
 	"github.com/term-llm/term-llm/internal/usage"
 )
 
@@ -164,7 +163,7 @@ func (s *serveServer) httpHandler() http.Handler {
 		inner.HandleFunc("/admin/agents/preferences", s.auth(s.cors(agentPrefs)))
 		inner.HandleFunc("/admin/skills/files", s.auth(s.cors(skillFiles)))
 		inner.HandleFunc("/admin/ai/generate", s.auth(s.cors(aiGenerate)))
-		providerSettings := &providersettings.Handler{Live: &s.liveCfg, Startup: s.cfgRef, Shutdown: s.shutdownCh, Changed: s.providerCredentialsChanged, Usage: appusage.LiveReportWithConfig}
+		providerSettings := &providersettings.Handler{Live: &s.liveCfg, Startup: s.cfgRef, Shutdown: s.shutdownCh, Changed: s.providerCredentialsChanged, Usage: s.providerUsage}
 		inner.HandleFunc("/admin/providers", s.auth(s.cors(providerSettings.ServeHTTP)))
 		inner.HandleFunc("/admin/memory", s.auth(s.cors(s.handleOwnerMemory)))
 	}

@@ -30,7 +30,8 @@ type Status struct {
 }
 
 type CustomConfig struct {
-	Config string `json:"config"`
+	Config   string `json:"config"`
+	Revision string `json:"revision"`
 }
 
 type Request struct {
@@ -41,14 +42,18 @@ type Request struct {
 	Code     string  `json:"code,omitempty"`
 	Name     *string `json:"name,omitempty"`
 	Config   string  `json:"config,omitempty"`
+	Revision string  `json:"revision,omitempty"`
 }
+
+// UsageLookup supplies optional subscription limits without coupling the server to the CLI.
+type UsageLookup func(ctx context.Context, cfg *config.Config, provider string) (*providerusage.Report, error)
 
 type Handler struct {
 	Live     *runtime.LiveConfig
 	Startup  *config.Config
 	Shutdown <-chan struct{}
 	Changed  func(provider string)
-	Usage    func(ctx context.Context, cfg *config.Config, provider string) (*providerusage.Report, error)
+	Usage    UsageLookup
 
 	start    deviceflow.Start
 	mu       sync.Mutex
@@ -89,8 +94,8 @@ func (h *Handler) customConfig(id string) (CustomConfig, error) {
 	if p, _ := h.added(id); !p.Custom {
 		return CustomConfig{}, errors.New("this provider has no config to edit here")
 	}
-	source, err := config.CustomProviderConfig(id)
-	return CustomConfig{Config: source}, err
+	source, revision, err := config.CustomProviderConfig(id)
+	return CustomConfig{Config: source, Revision: revision}, err
 }
 
 func (h *Handler) config() *config.Config { return h.Live.Current(h.Startup) }
@@ -138,7 +143,7 @@ func (h *Handler) add(ctx context.Context, req Request) (int, error) {
 		return h.addCustom(id, req.Config)
 	}
 	edit := config.ProviderEdit{Enabled: new(true)}
-	var account string
+	account := cfg.Providers[choice.Type].Account
 	if id != choice.Type {
 		if err := config.ValidateAccountName(id); err != nil {
 			return http.StatusBadRequest, err
@@ -148,7 +153,7 @@ func (h *Handler) add(ctx context.Context, req Request) (int, error) {
 		}
 		edit = config.ProviderEdit{Type: config.ProviderType(choice.Type), Model: cfg.Providers[choice.Type].Model}
 	}
-	if id != choice.ID && taken(cfg, id) {
+	if id != choice.ID && taken(cfg, id) || id != choice.Type && accountInUse(cfg, config.ProviderType(choice.Type), account, "") {
 		return http.StatusBadRequest, fmt.Errorf("%s is already used; choose another name", id)
 	}
 	if id == choice.ID && choice.Ready {
@@ -173,6 +178,9 @@ func (h *Handler) addCustom(id, source string) (int, error) {
 
 func (h *Handler) saveCustom(id string, save func() (config.ApplyChange, error)) (int, error) {
 	if err := h.Live.UpdateProviders(h.Startup, save); err != nil {
+		if errors.Is(err, config.ErrProviderConflict) {
+			return http.StatusConflict, err
+		}
 		return http.StatusBadRequest, err
 	}
 	h.Changed(id)
@@ -198,7 +206,9 @@ func (h *Handler) edit(req Request) (int, error) {
 		return http.StatusBadRequest, err
 	}
 	if req.Config != "" {
-		return h.saveCustom(p.ID, func() (config.ApplyChange, error) { return config.EditCustomProvider(p.ID, name, req.Config) })
+		return h.saveCustom(p.ID, func() (config.ApplyChange, error) {
+			return config.EditCustomProvider(p.ID, name, req.Config, req.Revision)
+		})
 	}
 	if req.APIKey == "" && name == p.DisplayName {
 		return http.StatusOK, nil
@@ -262,9 +272,5 @@ func (h *Handler) remove(ctx context.Context, id string) (int, error) {
 }
 
 func (h *Handler) added(id string) (Provider, bool) {
-	listed := Added(h.config())
-	if i := slices.IndexFunc(listed, func(p Provider) bool { return p.ID == id }); i >= 0 {
-		return listed[i], true
-	}
-	return Provider{}, false
+	return addedProvider(h.config(), id)
 }

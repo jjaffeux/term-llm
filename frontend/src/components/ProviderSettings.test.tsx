@@ -9,7 +9,7 @@ import type {
 } from '../api/provider-settings';
 import { StoreContext } from '../app/context';
 import { AppStore } from '../stores/app-store';
-import { testConfig } from '../stores/store-test-fixtures';
+import { deferred, testConfig } from '../stores/store-test-fixtures';
 import { copyText } from '../platform/clipboard';
 import { ProviderSettings } from './ProviderSettings';
 
@@ -55,7 +55,7 @@ function setup(
   vi.spyOn(store.api, 'post').mockImplementation(async (path, body) => {
     const { op, provider } = body as { op: string; provider: string };
     if (op === 'read_account') return (accounts[provider] ?? { limits: [] }) as never;
-    if (op === 'read_config') return { config } as never;
+    if (op === 'read_config') return { config, revision: 'v1' } as never;
     post(path, body as ProviderRequest);
     respond(body as ProviderRequest, status);
     return structuredClone(status) as never;
@@ -211,7 +211,26 @@ it('signs in with a code and returns to the list once approved', async () => {
   }
 });
 
+it('ignores a late focus refresh after cancelling a sign-in', async () => {
+  const pending = {
+    providers: [added('copilot', { configured: false, sign_in_url: 'https://example.test' })],
+    choices: [],
+  };
+  const { store } = setup(pending, ({ op }, current) => {
+    if (op === 'cancel_sign_in') current.providers = [];
+  });
+  const cancel = await screen.findByRole('button', { name: 'Cancel copilot sign-in' });
+  const stale = deferred<ProviderSettingsStatus>();
+  vi.mocked(store.api.post).mockReturnValueOnce(stale.promise);
+  fireEvent.focus(window);
+  fireEvent.click(cancel);
+  expect(await screen.findByText('No providers are available.')).toBeVisible();
+  await act(async () => stale.resolve(pending));
+  expect(screen.queryByRole('button', { name: 'Cancel copilot sign-in' })).toBeNull();
+});
+
 it('offers sign-in once the tool is installed and sends back the code', async () => {
+  let attempts = 0;
   const { status, post } = setup(
     {
       providers: [],
@@ -220,6 +239,7 @@ it('offers sign-in once the tool is installed and sends back the code', async ()
       ],
     },
     ({ op }, current) => {
+      if (op === 'reply_sign_in' && attempts++ === 0) throw new Error('Could not send code');
       if (op === 'add')
         current.providers = [
           added('agy-bin', {
@@ -246,6 +266,9 @@ it('offers sign-in once the tool is installed and sends back the code', async ()
   );
   expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
   fireEvent.input(screen.getByLabelText('Code from Google'), { target: { value: ' 4/code ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not send code');
+  expect(screen.getByLabelText('Code from Google')).toHaveValue(' 4/code ');
   fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
   expect(post.mock.lastCall?.[1]).toEqual({
     op: 'reply_sign_in',
@@ -372,6 +395,7 @@ it('edits the config of a custom provider', async () => {
     provider: 'corp',
     name: 'corp',
     config: edited,
+    revision: 'v1',
   });
 });
 

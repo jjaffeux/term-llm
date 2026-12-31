@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import {
   requestProviderSettings,
   type ProviderRequest,
@@ -26,9 +26,18 @@ export function ProviderSettings() {
   const [screen, setScreen] = useState<Screen>({ at: 'list' });
   const [error, setError] = useState('');
   const { accounts, refresh } = useProviderAccounts(status?.providers ?? []);
+  // A focus refresh or poll may arrive after a newer read or a successful mutation.
+  const readVersion = useRef(0);
   const request = useCallback(
     async (body: ProviderRequest) => {
-      setStatus(await requestProviderSettings(store.api, body));
+      const read = body.op === 'read' ? ++readVersion.current : null;
+      const next = await requestProviderSettings(store.api, body).catch((cause) => {
+        if (read !== null && read !== readVersion.current) return null;
+        throw cause;
+      });
+      if (!next || (read !== null && read !== readVersion.current)) return;
+      if (read === null) readVersion.current++;
+      setStatus(next);
       setError('');
       if (body.op === 'edit' && body.api_key) refresh(body.provider);
     },
@@ -81,7 +90,9 @@ export function ProviderSettings() {
         <EditProvider
           provider={edited}
           onRequest={request}
-          onClose={() => setScreen({ at: 'list', from: edited.id })}
+          onClose={() =>
+            setScreen((current) => (current === screen ? { at: 'list', from: edited.id } : current))
+          }
         />
       )}
       {status && screen.at !== 'add' && !edited && (

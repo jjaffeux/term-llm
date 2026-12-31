@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/term-llm/term-llm/internal/app/clilogin"
 	"github.com/term-llm/term-llm/internal/app/providers"
@@ -48,29 +49,50 @@ type Choice struct {
 	InstallURL string `json:"install_url,omitempty"`
 }
 
+func addedBuiltin(cfg *config.Config, spec config.ProviderSpec) (Provider, bool) {
+	if unavailable(cfg, spec.Name) || !offered(spec) && !cfg.ProviderDeclared(spec.Name) || cfg.ProviderNotEnabledError(spec.Name) != nil || !ready(cfg, spec) {
+		return Provider{}, false
+	}
+	p := describe(cfg, spec.Name, spec.Type, signsInHere(spec))
+	_, device := deviceLogins[spec.Name]
+	p.Configured, p.keepsEntry = true, device || p.APIKey && cfg.Providers[spec.Name].APIKey != ""
+	return p, true
+}
+
+func addedNamed(cfg *config.Config, name string, editable func() map[string]bool) (Provider, bool) {
+	if !cfg.ProviderDeclared(name) || unavailable(cfg, name) {
+		return Provider{}, false
+	}
+	entry := cfg.Providers[name]
+	kind := config.InferProviderType(name, entry.Type)
+	p := describe(cfg, name, kind, entry.Account != "" || clilogin.Supports(string(entry.Type)))
+	p.Configured = entry.HasEndpoint() || providers.Ready(cfg, name, signedIn(cfg))
+	p.Custom = !p.SignIn && p.Removable && entry.Proxy == nil && (entry.HasEndpoint() || !offeredType(kind)) && editable()[name]
+	return p, true
+}
+
+func addedProvider(cfg *config.Config, id string) (Provider, bool) {
+	if spec, ok := config.BuiltinProvider(id); ok {
+		return addedBuiltin(cfg, spec)
+	}
+	return addedNamed(cfg, id, config.EditableProviderEntries)
+}
+
 func Added(cfg *config.Config) []Provider {
 	listed := []Provider{}
 	for _, spec := range config.BuiltinProviders() {
-		if unavailable(cfg, spec.Name) || !offered(spec) && !cfg.ProviderDeclared(spec.Name) || !ready(cfg, spec) {
-			continue
+		if p, ok := addedBuiltin(cfg, spec); ok {
+			listed = append(listed, p)
 		}
-		p := describe(cfg, spec.Name, spec.Type, signsInHere(spec))
-		_, device := deviceLogins[spec.Name]
-		p.Configured, p.keepsEntry = true, device || p.APIKey && cfg.Providers[spec.Name].APIKey != ""
-		listed = append(listed, p)
 	}
-	for name, entry := range cfg.Providers {
-		if _, builtin := config.BuiltinProvider(name); builtin || !cfg.ProviderDeclared(name) || unavailable(cfg, name) {
+	editable := sync.OnceValue(config.EditableProviderEntries)
+	for name := range cfg.Providers {
+		if _, builtin := config.BuiltinProvider(name); builtin {
 			continue
 		}
-		kind := config.InferProviderType(name, entry.Type)
-		p := describe(cfg, name, kind, entry.Account != "" || clilogin.Supports(string(entry.Type)))
-		p.Configured = providers.Ready(cfg, name, signedIn(cfg)) || entry.HasEndpoint()
-		if !p.SignIn && p.Removable && entry.Proxy == nil && (entry.HasEndpoint() || !offeredType(kind)) {
-			source, err := config.CustomProviderConfig(name)
-			p.Custom = err == nil && source != ""
+		if p, ok := addedNamed(cfg, name, editable); ok {
+			listed = append(listed, p)
 		}
-		listed = append(listed, p)
 	}
 	slices.SortFunc(listed, func(a, b Provider) int {
 		return cmp.Or(strings.Compare(strings.ToLower(a.name()), strings.ToLower(b.name())), cmp.Compare(a.ID, b.ID))
@@ -81,7 +103,11 @@ func Added(cfg *config.Config) []Provider {
 func describe(cfg *config.Config, id string, kind config.ProviderType, signIn bool) Provider {
 	entry := cfg.Providers[id]
 	own := !providers.Proxied(entry)
-	signOut := signIn && own && signsOutHere(string(kind))
+	// CLI sign-in runs in the server's environment, not a custom Grok profile.
+	if kind == config.ProviderTypeGrokBin && entry.Env["GROK_AUTH_PATH"] != "" {
+		signIn = false
+	}
+	signOut := signIn && own && signsOutHere(string(kind)) && !accountInUse(cfg, kind, entry.Account, id)
 	var shared string
 	if clilogin.Supports(string(kind)) && !hasOwnToken(entry) {
 		signOut = signOut && len(entry.Env) == 0
@@ -103,14 +129,18 @@ func Choices(cfg *config.Config) []Choice {
 	choices := []Choice{}
 	for _, spec := range config.BuiltinProviders() {
 		entry := cfg.Providers[spec.Name]
-		if !offered(spec) || cfg.ProviderProxyUnavailable(spec.Name) || providers.Proxied(entry) {
+		if !offered(spec) || cfg.ProviderProxyUnavailable(spec.Name) || providers.Proxied(entry) || spec.Type == config.ProviderTypeGrokBin && entry.Env["GROK_AUTH_PATH"] != "" {
 			continue
 		}
 		c := Choice{ID: spec.Name, Type: string(spec.Type), APIKey: providers.TakesKey(spec.Name, entry), SignIn: signsInHere(spec)}
-		switch several := c.APIKey || hasOwnLogins(spec.Type); {
-		case !spec.CommandInstalled():
+		if !spec.CommandInstalled() {
 			c.InstallURL = spec.InstallURL
-		case ready(cfg, spec) && !cfg.ProviderDisabled(spec.Name):
+			choices = append(choices, c)
+			continue
+		}
+		available := providers.Ready(cfg, spec.Name, signedIn(cfg))
+		switch several := c.APIKey || hasOwnLogins(spec.Type); {
+		case available && !cfg.ProviderDisabled(spec.Name) && cfg.ProviderNotEnabledError(spec.Name) == nil:
 			if !several {
 				continue
 			}
@@ -118,7 +148,7 @@ func Choices(cfg *config.Config) []Choice {
 		case !several && hasNamedEntry(cfg, spec.Type):
 			continue
 		default:
-			c.Ready = ready(cfg, spec) && !(c.SignIn && signsOutHere(c.Type))
+			c.Ready = available && !(c.SignIn && signsOutHere(c.Type))
 		}
 		choices = append(choices, c)
 	}
@@ -131,6 +161,20 @@ func Choices(cfg *config.Config) []Choice {
 
 func hasOwnToken(entry config.ProviderConfig) bool {
 	return entry.Env[config.ClaudeTokenEnv] != ""
+}
+
+// Account slots are keyed by provider type and account, not the config key.
+// Disabled entries still own their named login.
+func accountInUse(cfg *config.Config, kind config.ProviderType, account, except string) bool {
+	if account == "" || !config.SupportsAccounts(kind) {
+		return false
+	}
+	for name, entry := range cfg.Providers {
+		if name != except && entry.Account == account && config.InferProviderType(name, entry.Type) == kind {
+			return true
+		}
+	}
+	return false
 }
 
 func hasOwnLogins(kind config.ProviderType) bool {
@@ -187,7 +231,7 @@ func taken(cfg *config.Config, name string) bool {
 
 func freeName(cfg *config.Config, id string) string {
 	for n := 2; ; n++ {
-		if name := fmt.Sprintf("%s-%d", id, n); !taken(cfg, name) {
+		if name := fmt.Sprintf("%s-%d", id, n); !taken(cfg, name) && !accountInUse(cfg, config.ProviderType(id), name, "") {
 			return name
 		}
 	}

@@ -34,7 +34,7 @@ func (s *serveServer) handleSessionTitleRefresh(w http.ResponseWriter, r *http.R
 		return
 	}
 	provider := func(sess *session.Session) (core.Provider, error) {
-		return s.autoTitleProvider(sess, appruntime.ResolveSessionProviderKey(s.cfgRef, sess))
+		return s.autoTitleProvider(sess, appruntime.ResolveSessionProviderKey(s.currentConfig(), sess))
 	}
 	updated, err := s.autoTitles.Refresh(r.Context(), s.store, id, req, provider, s.lockSessionInputMetadata)
 	if err != nil {

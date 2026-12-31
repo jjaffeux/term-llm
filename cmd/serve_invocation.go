@@ -2,6 +2,7 @@ package cmd
 
 import (
 	appserve "github.com/term-llm/term-llm/internal/app/serve"
+	appusage "github.com/term-llm/term-llm/internal/app/usage"
 	"github.com/term-llm/term-llm/internal/config"
 
 	"github.com/spf13/cobra"
@@ -14,6 +15,7 @@ func captureServeInvocation(cmd *cobra.Command, opts *ServeOptions) appserve.Inv
 	flags := cmd.Flags()
 	approval, auto, yolo := opts.Approval, opts.Auto, opts.Yolo
 	return appserve.Invocation{
+		ProviderUsage: appusage.LiveReportWithConfig,
 		Flags: serveFlagState{
 			JobsServer:             flags.Changed("jobs-server"),
 			DefaultAgent:           flags.Changed("default-agent") || flags.Changed("default_agent"),

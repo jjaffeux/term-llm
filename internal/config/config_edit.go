@@ -16,18 +16,14 @@ import (
 // configEditMu serializes in-process read-modify-write operations on config.yaml.
 var configEditMu sync.RWMutex
 
-// editConfigFile applies edit to the YAML tree of config.yaml and writes the
+// editConfigFile applies edit to the active YAML config and writes the
 // result back atomically, preserving comments, key order, and key case. A
 // missing or empty file starts as an empty mapping. When edit reports no
 // change, the file is left untouched.
 func editConfigFile(edit func(root *yaml.Node) (bool, error)) error {
 	configEditMu.Lock()
 	defer configEditMu.Unlock()
-	path, err := GetConfigPath()
-	if err != nil {
-		return err
-	}
-	doc, err := readConfigDocument(path)
+	doc, path, err := readActiveConfigDocument()
 	if err != nil {
 		return err
 	}
@@ -36,6 +32,12 @@ func editConfigFile(edit func(root *yaml.Node) (bool, error)) error {
 		return err
 	}
 
+	if path == "" {
+		path, err = GetConfigPath()
+		if err != nil {
+			return err
+		}
+	}
 	return writeConfigDocument(path, doc)
 }
 

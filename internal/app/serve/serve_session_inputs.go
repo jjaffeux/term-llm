@@ -37,7 +37,7 @@ func (s *serveServer) runtimeServingSelection(request serveRuntimeRequest, ticke
 		return nil
 	}
 	current := m.sessions[request.SessionID]
-	if !ticket.Current() || !runtimeKeepsSessionIdentity(current, durableProvider) {
+	if !ticket.Current() || !s.runtimeKeepsSessionIdentity(current, durableProvider) {
 		return nil
 	}
 	if !runtimeHasSelectedInputs(current, selected) || (activeOnly && !activeRun && !current.hasActiveActivity()) {
@@ -99,7 +99,7 @@ func (s *serveServer) prepareUIRuntime(ctx context.Context, request serveRuntime
 	if !ticket.Current() {
 		return nil, errServeSessionBusy
 	}
-	if old != nil && request.Inputs != nil && old.inputs.Load() == request.Inputs && runtimeKeepsSessionIdentity(old, durableProvider) {
+	if old != nil && request.Inputs != nil && old.inputs.Load() == request.Inputs && s.runtimeKeepsSessionIdentity(old, durableProvider) {
 		old.Touch()
 		return old, nil
 	}
@@ -136,12 +136,12 @@ func (s *serveServer) resolveUIRuntimeRebuild(ctx context.Context, request *serv
 		if err != nil || persisted == nil || request.fresh {
 			return err
 		}
-		request.Provider = appruntime.ResolveSessionProviderKey(s.cfgRef, persisted)
+		request.Provider = appruntime.ResolveSessionProviderKey(s.currentConfig(), persisted)
 		request.Model = persisted.Model
 		return nil
 	}
 
-	if strings.TrimSpace(request.Provider) == "" || !runtimeKeepsSessionIdentity(old, durableProvider) {
+	if strings.TrimSpace(request.Provider) == "" || !s.runtimeKeepsSessionIdentity(old, durableProvider) {
 		// Reuse the durable identity read during admission. The installed
 		// runtime might have been warmed on the wrong (default) provider.
 		request.Provider, request.Model = runtimeProviderKey(old), old.defaultModel

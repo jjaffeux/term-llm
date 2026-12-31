@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/term-llm/term-llm/internal/app/runtime"
 	"github.com/term-llm/term-llm/internal/app/serve/voicehandover"
 	transcribe "github.com/term-llm/term-llm/internal/app/transcribe"
 	"github.com/term-llm/term-llm/internal/llm"
@@ -154,7 +155,7 @@ func (s *serveServer) handleTranscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	transcript, err := llm.TranscribeWithConfig(r.Context(), s.cfgRef, tempPath, strings.TrimSpace(r.FormValue("language")), "")
+	transcript, err := llm.TranscribeWithConfig(r.Context(), runtime.CloneConfig(s.currentConfig()), tempPath, strings.TrimSpace(r.FormValue("language")), "")
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(r.Context().Err(), context.Canceled) {
 			return

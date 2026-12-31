@@ -107,9 +107,46 @@ func (h *Handler) requestSignIn(ctx, request context.Context, l login) (*signIn,
 }
 
 func (h *Handler) beginSignIn(request context.Context, id string, l login) (int, error) {
-	h.cancelSignIn(id)
 	ctx, stop := context.WithTimeout(context.Background(), signInLifetime)
+	// Reserve the slot before contacting the issuer. A cancellation or newer
+	// request must win even if the previous challenge takes longer to arrive.
+	pending := &signIn{login: l, stop: stop}
+	h.mu.Lock()
+	if previous := h.attempts[id]; previous != nil {
+		previous.stop()
+	}
+	if h.attempts == nil {
+		h.attempts = make(map[string]*signIn)
+	}
+	h.attempts[id] = pending
+	h.mu.Unlock()
+	go func() {
+		select {
+		case <-h.Shutdown:
+			stop()
+		case <-ctx.Done():
+		}
+	}()
 	attempt, err := h.requestSignIn(ctx, request, l)
+	h.mu.Lock()
+	cancelled := ctx.Err() != nil
+	current := h.attempts[id] == pending
+	if current {
+		if err == nil && !cancelled {
+			attempt.stop = stop
+			h.attempts[id] = attempt
+		} else {
+			delete(h.attempts, id)
+		}
+	}
+	h.mu.Unlock()
+	if !current || cancelled {
+		stop()
+		if attempt != nil && clilogin.Supports(l.kind) {
+			_, _ = attempt.finish(ctx)
+		}
+		return http.StatusConflict, errors.New("sign-in was cancelled")
+	}
 	if err != nil {
 		stop()
 		deviceflow.LogFailure(l.kind, err)
@@ -118,27 +155,10 @@ func (h *Handler) beginSignIn(request context.Context, id string, l login) (int,
 		}
 		return http.StatusBadGateway, fmt.Errorf("could not start %s sign-in; try again", deviceflow.Label(l.kind))
 	}
-	attempt.stop = stop
-	h.mu.Lock()
-	if previous := h.attempts[id]; previous != nil {
-		previous.stop()
-	}
-	if h.attempts == nil {
-		h.attempts = make(map[string]*signIn)
-	}
-	h.attempts[id] = attempt
-	h.mu.Unlock()
 	if attempt.url == "" {
 		h.finishSignIn(ctx, id, attempt)
 		return http.StatusOK, nil
 	}
-	go func() {
-		select {
-		case <-h.Shutdown:
-			stop()
-		case <-ctx.Done():
-		}
-	}()
 	go h.finishSignIn(ctx, id, attempt)
 	return http.StatusOK, nil
 }
@@ -147,6 +167,9 @@ func (h *Handler) finishSignIn(ctx context.Context, id string, attempt *signIn) 
 	defer attempt.stop()
 	save, err := attempt.finish(ctx)
 	h.mu.Lock()
+	if err == nil {
+		err = ctx.Err()
+	}
 	defer h.mu.Unlock()
 	if h.attempts[id] != attempt {
 		return
@@ -213,12 +236,19 @@ func (h *Handler) signOut(ctx context.Context, id string) error {
 
 func (h *Handler) replyToSignIn(id, code string) error {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	attempt := h.attempts[id]
 	if attempt == nil || attempt.reply == nil || attempt.failure != "" {
+		h.mu.Unlock()
 		return errors.New("this sign-in is no longer waiting for a code")
 	}
-	if err := attempt.reply(code); err != nil {
+	// Claim the reply once, but never hold the handler lock during CLI I/O.
+	reply := attempt.reply
+	attempt.reply = nil
+	h.mu.Unlock()
+	if err := reply(code); err != nil {
+		h.mu.Lock()
+		attempt.reply = reply
+		h.mu.Unlock()
 		return fmt.Errorf("could not send the code to %s; start again", id)
 	}
 	return nil
@@ -240,6 +270,9 @@ func (h *Handler) status() Status {
 	listed := Added(cfg)
 	for _, id := range slices.Sorted(maps.Keys(h.attempts)) {
 		attempt := h.attempts[id]
+		if attempt.finish == nil {
+			continue
+		}
 		i := slices.IndexFunc(listed, func(p Provider) bool { return p.ID == id })
 		if i < 0 {
 			listed = slices.Insert(listed, 0, Provider{ID: id, Type: attempt.kind, SignIn: true})

@@ -47,7 +47,14 @@ export interface ProviderAccount {
 export type ProviderRequest =
   | { op: 'read' }
   | { op: 'add'; type: string; provider: string; api_key?: string; config?: string }
-  | { op: 'edit'; provider: string; name: string; api_key?: string; config?: string }
+  | {
+      op: 'edit';
+      provider: string;
+      name: string;
+      api_key?: string;
+      config?: string;
+      revision?: string;
+    }
   | { op: 'sign_in' | 'cancel_sign_in' | 'remove'; provider: string }
   | { op: 'reply_sign_in'; provider: string; code: string };
 
@@ -60,7 +67,7 @@ export const requestProviderSettings = (api: APIClient, request: ProviderRequest
   });
 
 export const requestProviderConfig = (api: APIClient, provider: string) =>
-  api.post<{ config: string }>(
+  api.post<{ config: string; revision: string }>(
     '/admin/providers',
     { op: 'read_config', provider },
     { policy: 'mutation' },

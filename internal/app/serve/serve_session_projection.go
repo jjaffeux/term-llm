@@ -24,7 +24,7 @@ func (s *serveServer) webSessionEntryFromSummary(sess session.SessionSummary) we
 		LongTitle:             sess.PreferredLongTitle(),
 		Mode:                  sess.Mode,
 		Origin:                sess.Origin,
-		Provider:              sessionSummaryProviderKey(s.cfgRef, sess),
+		Provider:              sessionSummaryProviderKey(s.currentConfig(), sess),
 		Model:                 sess.Model,
 		Agent:                 sess.Agent,
 		ProjectID:             sess.ProjectID,
@@ -47,7 +47,7 @@ func (s *serveServer) webSessionEntryFromSession(sess *session.Session) webSessi
 	}
 	provider := strings.TrimSpace(sess.ProviderKey)
 	if provider == "" {
-		provider = appruntime.ResolveSessionProviderKey(s.cfgRef, sess)
+		provider = appruntime.ResolveSessionProviderKey(s.currentConfig(), sess)
 	}
 	return webSessionEntry{
 		createdByID:           sess.CreatedBy,

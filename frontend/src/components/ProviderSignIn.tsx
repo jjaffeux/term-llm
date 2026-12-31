@@ -82,7 +82,7 @@ export function ProviderSignIn({
   type: string;
   url: string;
   code?: string;
-  onReply?: (reply: string) => void;
+  onReply?: (reply: string) => Promise<boolean>;
 }) {
   const site = signInSites[type] ?? type;
   const link = useRef<HTMLAnchorElement>(null);
@@ -121,8 +121,7 @@ export function ProviderSignIn({
           site={site}
           onReply={(reply) => {
             setOpened(true);
-            setReplied(true);
-            onReply(reply);
+            void onReply(reply).then(setReplied);
           }}
         />
       )}

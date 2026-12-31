@@ -12,7 +12,7 @@ import (
 )
 
 func (s *serveServer) ResolveMentionCatalog(provider string, live bool, now time.Time) mentionsearch.ModelCatalog {
-	rowsKey, snapshotKey := provider, provider
+	rowsKey, snapshotKey := provider, s.modelsProviderFlight.Key(provider)
 	refresh := func(ctx context.Context) []mentions.ModelOption { return s.refreshMentionModels(ctx, provider) }
 	resolveGemini := modelcatalog.ResolveGeminiOffline
 	if live {
@@ -42,7 +42,7 @@ func (s *serveServer) ResolveMentionCatalog(provider string, live bool, now time
 }
 
 func (s *serveServer) cachedMentionModels(key string, now time.Time) []core.ModelInfo {
-	if rows, fresh := s.modelsCache.Snapshot(key, now); fresh {
+	if rows, fresh := s.modelsCache.Snapshot(s.modelsProviderFlight.Key(key), now); fresh {
 		return rows
 	}
 	return nil

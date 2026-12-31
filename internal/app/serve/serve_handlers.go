@@ -2558,6 +2558,7 @@ func (s *serveServer) createRequestRuntime(ctx context.Context, request serveRun
 		}
 	}
 	agentName := request.Agent
+	epoch := s.modelsProviderFlight.Epoch()
 	var (
 		rt  *serveRuntime
 		err error
@@ -2577,6 +2578,7 @@ func (s *serveServer) createRequestRuntime(ctx context.Context, request serveRun
 	if err != nil {
 		return nil, err
 	}
+	rt.providerEpoch = epoch
 	s.bindRuntimeActivity(rt, request.SessionID)
 	applyRequestRuntimeState(rt, request)
 	if rt != nil && s.cfg.ui && rt.platform == "web" && request.SessionID != "" {
@@ -2635,11 +2637,7 @@ func (s *serveServer) persistedRuntimeIdentity(ctx context.Context, sessionID st
 	if err != nil || sess == nil {
 		return "", ""
 	}
-	// Resolve rather than trust the stored spelling: the key is compared with a
-	// runtime's canonical key and handed to provider construction, and a
-	// provider that is no longer configured must read as unknown instead of
-	// failing every endpoint that warms a runtime.
-	provider := appruntime.ResolveSessionProviderKey(s.cfgRef, sess)
+	provider := appruntime.ResolveSessionProviderKey(s.currentConfig(), sess)
 	if provider == "" {
 		return "", ""
 	}
@@ -2654,12 +2652,12 @@ func (s *serveServer) persistedRuntimeIdentity(ctx context.Context, sessionID st
 //
 // The manager only ever applies this to idle runtimes, so an in-flight turn,
 // side question or compaction is never yanked out from under its run.
-func runtimeReplacementPredicate(agentName string, selectedInputs *SessionInputSelection, provider string) func(*serveRuntime) bool {
+func (s *serveServer) runtimeReplacementPredicate(agentName string, selectedInputs *SessionInputSelection, provider string) func(*serveRuntime) bool {
 	return func(existing *serveRuntime) bool {
 		if !runtimeHasAgent(existing, agentName) || !runtimeHasSelectedInputs(existing, selectedInputs) {
 			return true
 		}
-		return !runtimeKeepsSessionIdentity(existing, provider)
+		return !s.runtimeKeepsSessionIdentity(existing, provider)
 	}
 }
 
@@ -2670,11 +2668,11 @@ func runtimeReplacementPredicate(agentName string, selectedInputs *SessionInputS
 // provider: it is running ahead of the row it will write, and retiring it
 // mid-swap strands the swap. Every other runtime is held to the session's
 // durable provider, including one warmed by a status poll.
-func runtimeKeepsSessionIdentity(rt *serveRuntime, provider string) bool {
+func (s *serveServer) runtimeKeepsSessionIdentity(rt *serveRuntime, provider string) bool {
 	if rt != nil && rt.swapCandidate.Load() {
 		return true
 	}
-	return runtimeServesProvider(rt, provider)
+	return runtimeServesProvider(rt, provider) && !s.providerNeedsRefresh(rt)
 }
 
 // runtimeServesProvider reports whether a cached runtime may serve a request for
@@ -2724,7 +2722,7 @@ func (s *serveServer) runtimeForRequest(ctx context.Context, sessionID string) (
 	// durable agent is authoritative across daemon restarts and metadata races:
 	// never reuse an idle runtime created for a different agent identity.
 	rt, err := s.sessionMgr.ReplaceIdleWith(ctx, sessionID,
-		runtimeReplacementPredicate(agentName, selectedInputs, provider),
+		s.runtimeReplacementPredicate(agentName, selectedInputs, provider),
 		create,
 	)
 	if err != nil {
@@ -2863,7 +2861,7 @@ func (s *serveServer) runtimeForProviderModelRequest(ctx context.Context, sessio
 		if sess, err := s.store.Get(ctx, sessionID); err == nil && sess != nil {
 			storedProvider := strings.TrimSpace(sess.ProviderKey)
 			if storedProvider == "" {
-				storedProvider = appruntime.ResolveSessionProviderKey(s.cfgRef, sess)
+				storedProvider = appruntime.ResolveSessionProviderKey(s.currentConfig(), sess)
 			}
 			if storedProvider != "" && storedProvider != providerName {
 				return nil, false, fmt.Errorf("session %q already uses provider %q (requested %q)", sessionID, storedProvider, providerName)
@@ -2876,7 +2874,7 @@ func (s *serveServer) runtimeForProviderModelRequest(ctx context.Context, sessio
 	// left on another provider is rebuilt here rather than rejected as a
 	// conflict by the checks below.
 	rt, err := s.sessionMgr.ReplaceIdleWith(ctx, sessionID,
-		runtimeReplacementPredicate(agentName, selectedInputs, providerName),
+		s.runtimeReplacementPredicate(agentName, selectedInputs, providerName),
 		func(ctx context.Context) (*serveRuntime, error) {
 			return s.createRequestRuntime(ctx, serveRuntimeRequest{SessionID: sessionID, Provider: providerName, Model: modelName, Agent: agentName})
 		},

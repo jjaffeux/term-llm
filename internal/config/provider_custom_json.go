@@ -2,37 +2,72 @@ package config
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"reflect"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
 
-func CustomProviderConfig(name string) (string, error) {
+func savedProviders() (*yaml.Node, error) {
 	configEditMu.RLock()
 	defer configEditMu.RUnlock()
 	path, err := FindConfigFile()
 	if err != nil || path == "" {
-		return "", err
+		return nil, err
 	}
 	doc, err := readConfigDocument(path)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	providers := lookupMapping(doc.Content[0], "providers")
-	if providers == nil {
-		return "", nil
+	return lookupMapping(doc.Content[0], "providers"), nil
+}
+
+// EditableProviderEntries identifies standalone mappings in one pass, without
+// rendering the contents (including credentials) just to list provider names.
+func EditableProviderEntries() map[string]bool {
+	providers, err := savedProviders()
+	if err != nil || providers == nil {
+		return nil
+	}
+	names := make(map[string]bool)
+	for i := 0; i < len(providers.Content); i += 2 {
+		entry := providers.Content[i+1]
+		if entry.Kind == yaml.MappingNode && !sharesNodes(entry) {
+			names[strings.ToLower(providers.Content[i].Value)] = true
+		}
+	}
+	return names
+}
+
+func CustomProviderConfig(name string) (source, revision string, err error) {
+	providers, err := savedProviders()
+	if err != nil || providers == nil {
+		return "", "", err
 	}
 	i := mappingValueIndex(providers, name)
 	if i < 0 || providers.Content[i].Kind != yaml.MappingNode || sharesNodes(providers.Content[i]) {
-		return "", nil
+		return "", "", nil
 	}
 	var out bytes.Buffer
 	if err := writeProviderJSON(&out, withoutDisplayName(providers.Content[i]), ""); err != nil {
+		return "", "", err
+	}
+	revision, err = providerRevision(providers.Content[i])
+	return out.String(), revision, err
+}
+
+// Include the display name, which is edited separately from the JSON.
+func providerRevision(entry *yaml.Node) (string, error) {
+	data, err := yaml.Marshal(entry)
+	if err != nil {
 		return "", err
 	}
-	return out.String(), nil
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:]), nil
 }
 
 func withoutDisplayName(entry *yaml.Node) *yaml.Node {

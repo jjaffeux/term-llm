@@ -517,7 +517,7 @@ func (s *serveServer) serveSkillChildRunner(ctx context.Context, sessionID strin
 		if err != nil {
 			return nil, err
 		}
-		state = ParentModelState{Policy: policy, Provider: appruntime.ResolveSessionProviderKey(s.cfgRef, sess), Model: sess.Model}
+		state = ParentModelState{Policy: policy, Provider: appruntime.ResolveSessionProviderKey(s.currentConfig(), sess), Model: sess.Model}
 	}
 	if state.Provider == "" || state.Model == "" {
 		return nil, fmt.Errorf("parent session %q has no model identity", sessionID)

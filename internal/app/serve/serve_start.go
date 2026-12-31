@@ -209,9 +209,10 @@ func runServeWith(parentCtx context.Context, deps serveDeps, opts *Options, args
 	defer stopWidgets()
 
 	s = &serveServer{
-		agentOwner:  agentOwner,
-		browserAuth: browserAuth,
-		listener:    deps.Listener,
+		providerUsage: deps.ProviderUsage,
+		agentOwner:    agentOwner,
+		browserAuth:   browserAuth,
+		listener:      deps.Listener,
 		cfg: serveServerConfig{
 			identityHeader: opts.IdentityHeader, identityNameHeader: opts.IdentityNameHeader, identityEmailHeader: opts.IdentityEmailHeader,
 			host:                    opts.Host,

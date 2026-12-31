@@ -13,13 +13,17 @@ func TestCloneConfigForServeJobDeepCopiesProviderPointers(t *testing.T) {
 	base := &config.Config{
 		DefaultProvider: "p",
 		Providers: map[string]config.ProviderConfig{
-			"p": {Model: "m", Models: []string{"m"}, UseNativeSearch: &yes},
+			"p": {Model: "m", Models: []string{"m"}, UseNativeSearch: &yes, Env: map[string]string{"A": "initial"}, Headers: map[string]string{"X-Test": "initial"}},
 		},
 	}
 	clone := CloneConfig(base)
 	cp := clone.Providers["p"]
 	if len(cp.Models) == 0 || cp.UseNativeSearch == nil {
 		t.Fatalf("clone lost provider fields: %+v", cp)
+	}
+	cp.Env["A"], cp.Headers["X-Test"] = "changed", "changed"
+	if base.Providers["p"].Env["A"] != "initial" || base.Providers["p"].Headers["X-Test"] != "initial" {
+		t.Fatal("credential maps aliased the clone")
 	}
 	cp.Models[0] = "MUTATED"
 	*cp.UseNativeSearch = false

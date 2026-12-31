@@ -26,10 +26,19 @@ func AddCustomProvider(name, source string) (ApplyChange, error) {
 	})
 }
 
-func EditCustomProvider(name, displayName, source string) (ApplyChange, error) {
+var ErrProviderConflict = errors.New("provider changed; reopen the editor before saving")
+
+func EditCustomProvider(name, displayName, source, revision string) (ApplyChange, error) {
 	return saveCustomProvider(name, source, func(saved, entry *yaml.Node) (*yaml.Node, error) {
-		if saved == nil || sharesNodes(saved) {
+		if saved == nil {
 			return nil, fmt.Errorf("%s can only be edited in the config file", name)
+		}
+		current, err := providerRevision(saved)
+		if err != nil {
+			return nil, err
+		}
+		if revision != current {
+			return nil, ErrProviderConflict
 		}
 		merged := mergeSaved(saved, entry)
 		deleteMappingKey(merged, "display_name")
@@ -50,8 +59,7 @@ func saveCustomProvider(name, source string, merge func(saved, entry *yaml.Node)
 		return nil, err
 	}
 	var pc ProviderConfig
-	err = editConfigFile(func(root *yaml.Node) (bool, error) {
-		providers := childMapping(root, "providers")
+	err = editProviderFile(name, func(providers *yaml.Node) (bool, error) {
 		i := mappingValueIndex(providers, name)
 		var saved *yaml.Node
 		if i >= 0 {

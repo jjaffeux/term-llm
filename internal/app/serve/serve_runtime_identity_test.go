@@ -118,7 +118,7 @@ func TestRuntimeReplacementPredicate(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			existing := &serveRuntime{providerKey: tc.existingProvider}
-			if got := runtimeReplacementPredicate("", nil, tc.sessionProvider)(existing); got != tc.want {
+			if got := new(serveServer).runtimeReplacementPredicate("", nil, tc.sessionProvider)(existing); got != tc.want {
 				t.Fatalf("replace = %v, want %v", got, tc.want)
 			}
 		})

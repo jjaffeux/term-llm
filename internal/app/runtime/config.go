@@ -1,9 +1,13 @@
 package runtime
 
-import "github.com/term-llm/term-llm/internal/config"
+import (
+	"maps"
 
-// CloneConfig returns a run-local config copy. It preserves the historical
-// cloneConfigForServeJob copy boundary exactly.
+	"github.com/term-llm/term-llm/internal/config"
+)
+
+// CloneConfig returns a run-local config copy, including maps mutated by
+// credential resolution.
 func CloneConfig(src *config.Config) *config.Config {
 	if src == nil {
 		return &config.Config{}
@@ -16,6 +20,7 @@ func CloneConfig(src *config.Config) *config.Config {
 			// overrides never mutate the shared base config (mirrors the
 			// deep-copy discipline in spawn_runner.go). A shallow copy would
 			// alias Models and UseNativeSearch across runs.
+			pc.Env, pc.Headers = maps.Clone(pc.Env), maps.Clone(pc.Headers)
 			if pc.AllowedModels != nil {
 				pc.AllowedModels = append([]string{}, pc.AllowedModels...)
 			}

@@ -55,12 +55,12 @@ type serveRuntime struct {
 	uiStateMu          sync.Mutex
 	provider           core.Provider
 	providerKey        string
+	providerEpoch      uint64 // captured before construction
 	modelPolicy        modelpolicy.Policy
 	modelPolicyConfig  *config.Config
 	// swapCandidate marks the runtime a model swap is installing. It runs a
 	// provider the session row does not name until its first turn persists, so
-	// it must survive a status poll in that window. Request handlers read it
-	// while the swap sets it, so it is atomic.
+	// it must survive a status poll in that window.
 	swapCandidate          atomic.Bool
 	engine                 *engine.Engine
 	toolMgr                *tools.ToolManager

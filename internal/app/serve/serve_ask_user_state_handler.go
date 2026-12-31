@@ -295,7 +295,7 @@ func (s *serveServer) addSessionStateRuntimeProvider(state *webSessionStateData,
 	if pk := strings.TrimSpace(rt.providerKey); pk != "" {
 		state.persistedProvider = pk
 	} else if rt.provider != nil {
-		resolved := appruntime.ResolveSessionProviderKey(s.cfgRef, &session.Session{
+		resolved := appruntime.ResolveSessionProviderKey(s.currentConfig(), &session.Session{
 			Provider: strings.TrimSpace(rt.provider.Name()),
 		})
 		state.persistedProvider = resolved
@@ -371,7 +371,7 @@ func (s *serveServer) loadSessionStatePersistedMetadata(state *webSessionStateDa
 			if state.persistedProvider == "" {
 				pk := strings.TrimSpace(sess.ProviderKey)
 				if pk == "" {
-					pk = appruntime.ResolveSessionProviderKey(s.cfgRef, sess)
+					pk = appruntime.ResolveSessionProviderKey(s.currentConfig(), sess)
 				}
 				state.persistedProvider = pk
 			}

@@ -117,6 +117,9 @@ func TestCaptureServeInvocationFreezesFlagAndRootInputs(t *testing.T) {
 		"--max-turns=7", "--tools=read_file", "--system-message=brief", "--extensions=one", "--enable-widgets=false",
 	)
 	invocation := captureServeInvocation(cmd, opts)
+	if invocation.ProviderUsage == nil {
+		t.Fatal("missing web provider usage lookup")
+	}
 	want := serveFlagState{
 		Projects: true, NoProjects: true, ResponseTimeout: true, Auth: true, NoAuth: true,
 		BasePath: true, Title: true, DisableLocationSharing: true, MaxTurns: true,

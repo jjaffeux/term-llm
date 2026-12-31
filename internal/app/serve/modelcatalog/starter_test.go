@@ -60,7 +60,7 @@ func TestRefreshBehindServesSavedRowsWhileListing(t *testing.T) {
 			t.Helper()
 			ctx, cancel := context.WithCancel(t.Context())
 			start := time.Now()
-			rows, err := c.RefreshBehind(ctx, "p", saved, list)
+			rows, err := c.RefreshBehind(ctx, "p", func() []core.ModelInfo { return saved }, list)
 			cancel() // The request ending must not stop the background listing.
 			must.NoErr(t, err)
 			if len(rows) != 1 || rows[0].ID != want || time.Since(start) != wait {
@@ -78,8 +78,18 @@ func TestRefreshBehindServesSavedRowsWhileListing(t *testing.T) {
 		c.Forget("p")
 		fetch(nil, "live", 3*time.Second)
 		<-c.Close()
-		if _, err := c.RefreshBehind(t.Context(), "p", saved, list); err == nil {
+		if _, err := c.RefreshBehind(t.Context(), "p", func() []core.ModelInfo { return saved }, list); err == nil {
 			t.Fatal("served rows after Close")
 		}
 	})
+}
+
+func TestRefreshBehindSkipsSavedCatalogOnWarmHit(t *testing.T) {
+	var cache RowCache
+	cache.Store("p", []core.ModelInfo{{ID: "warm"}}, time.Now())
+	rows, err := cache.RefreshBehind(t.Context(), "p", func() []core.ModelInfo { t.Fatal("read saved catalog"); return nil }, nil)
+	must.NoErr(t, err)
+	if len(rows) != 1 || rows[0].ID != "warm" {
+		t.Fatalf("warm rows = %v", rows)
+	}
 }

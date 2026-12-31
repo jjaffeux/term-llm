@@ -18,7 +18,7 @@ import (
 	"github.com/term-llm/term-llm/internal/testutil/webtest"
 )
 
-func isolate(t *testing.T, content string) string {
+func isolate(t testing.TB, content string) string {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
@@ -360,7 +360,9 @@ providers:
 	post(t, handler, `{"op":"read_config","provider":"work"}`, http.StatusBadRequest)
 	edit := func(name, source string, want int) []Provider {
 		t.Helper()
-		body, err := json.Marshal(map[string]string{"op": "edit", "provider": "corp_llm", "name": name, "config": source})
+		snapshot, err := handler.customConfig("corp_llm")
+		must.NoErr(t, err)
+		body, err := json.Marshal(map[string]string{"op": "edit", "provider": "corp_llm", "name": name, "config": source, "revision": snapshot.Revision})
 		must.NoErr(t, err)
 		return post(t, handler, string(body), want)
 	}
@@ -386,7 +388,15 @@ providers:
 			t.Errorf("%s = %+v", name, pc)
 		}
 	}
+	stale, err := handler.customConfig("corp_llm")
+	must.NoErr(t, err)
 	edit("Corp 2", strings.Replace(edited, `"secret-key"`, `"secret-new"`, 1), http.StatusOK)
+	body, err := json.Marshal(Request{Op: "edit", Provider: "corp_llm", Config: stale.Config, Revision: stale.Revision})
+	must.NoErr(t, err)
+	post(t, handler, string(body), http.StatusConflict)
+	if !strings.Contains(readConfig("corp_llm"), "secret-new") {
+		t.Fatal("stale update overwrote rotated key on disk")
+	}
 	if key := liveKey(t, live, "corp_llm"); key != "secret-new" {
 		t.Fatalf("live key = %q", key)
 	}

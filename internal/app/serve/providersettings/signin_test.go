@@ -178,3 +178,48 @@ func TestSignInReportsAStartFailure(t *testing.T) {
 	}}
 	post(t, handler, `{"op":"add","type":"chatgpt"}`, http.StatusBadGateway)
 }
+
+func TestNamedLoginDoesNotOverwriteOrClearAnotherAlias(t *testing.T) {
+	_, _, h, _ := keyFixture(t, "providers:\n  first:\n    type: chatgpt\n    account: work\n  second:\n    type: chatgpt\n    account: work\n")
+	must.NoErr(t, deviceLogins["chatgpt"].save("work", deviceflow.Credentials{AccessToken: "old", RefreshToken: "old", ExpiresAt: time.Now().Add(time.Hour).Unix()}))
+	h.start = func(context.Context, string, http.RoundTripper) (deviceflow.Challenge, deviceflow.Poll, error) {
+		return deviceflow.Challenge{}, nil, errors.New("unexpected sign-in")
+	}
+	if status, _ := h.add(t.Context(), Request{Type: "chatgpt", Provider: "work"}); status != http.StatusBadRequest {
+		t.Errorf("add to occupied account returned %d", status)
+	}
+	if p, _ := h.added("first"); p.SignOut {
+		t.Error("offered to sign out of a shared account")
+	}
+	post(t, h, `{"op":"remove","provider":"first"}`, http.StatusOK)
+	if !credentials.ChatGPTAccountExists("work") {
+		t.Fatal("removed the remaining alias's login")
+	}
+	if p, _ := h.added("second"); !p.SignOut || !p.Configured {
+		t.Errorf("remaining alias = %+v", p)
+	}
+}
+
+func TestCancelSignInDuringStart(t *testing.T) {
+	_, _, h, _ := signInFixture(t)
+	synctest.Test(t, func(t *testing.T) {
+		entered, release := make(chan struct{}), make(chan struct{})
+		polled := false
+		h.start = func(ctx context.Context, _ string, _ http.RoundTripper) (deviceflow.Challenge, deviceflow.Poll, error) {
+			close(entered)
+			<-release
+			return deviceflow.Challenge{VerificationURL: "https://issuer.example"}, func(ctx context.Context) (deviceflow.Credentials, error) {
+				polled = true
+				return deviceflow.Credentials{}, context.Canceled
+			}, nil
+		}
+		go func() { _, _ = h.beginSignIn(t.Context(), "chatgpt", login{kind: "chatgpt"}) }()
+		<-entered
+		h.cancelSignIn("chatgpt")
+		close(release)
+		synctest.Wait()
+		if polled || has(h.status().Providers, "chatgpt") {
+			t.Fatal("cancelled challenge was published or polled")
+		}
+	})
+}
