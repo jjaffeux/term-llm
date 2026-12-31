@@ -368,6 +368,18 @@ describe('session hover and modal preview', () => {
     expect(screen.queryByRole('region', { name: 'Conversation preview' })).toBeNull();
   });
 
+  it.each([
+    { device: 'desktop', touch: false },
+    { device: 'touch tablet', touch: true },
+  ])('shows the Preview action only for touch input: $device', ({ touch }) => {
+    if (touch) mockMatchMedia(['(hover: none), (pointer: coarse)']);
+    store = makeStore([testSession({ id: 's1', title: 'Chat' })]);
+    mountSidebar();
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Chat' }));
+    const menu = screen.getByRole('menu', { name: 'Actions for Chat' });
+    expect(within(menu).queryByRole('menuitem', { name: 'Preview' }) !== null).toBe(touch);
+  });
+
   it('opens an accessible modal preview from the ellipsis menu with Close, Open chat, Escape and outside dismissal', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);

@@ -7,6 +7,7 @@ import { overlayManager } from '../platform/overlay-manager';
 import { Icon } from './Icon';
 import { trapOverlayFocus } from './Overlay';
 import {
+  isTouchPreviewDevice,
   PREVIEW_LEAVE_GRACE_MS,
   type SessionPreviewMode,
   type SessionPreviewProps,
@@ -120,7 +121,7 @@ export function SessionPreview(props: SessionPreviewProps) {
     mode === 'hover' &&
     (!anchorEl.isConnected ||
       window.innerWidth < PREVIEW_MIN_FLOATING_WIDTH ||
-      window.matchMedia('(hover: none), (pointer: coarse)').matches ||
+      isTouchPreviewDevice() ||
       anchorEl.closest('[inert],[hidden],.collapsed,.is-reordering') ||
       sidebar?.querySelector('.is-dragging, .menu-open, [role="menu"]'));
   useLayoutEffect(() => {

@@ -24,6 +24,7 @@ import { useMediaQuery } from './useMediaQuery';
 import { reorderKeyOffset, useReorderableList, type ReorderControls } from './useReorderableList';
 import { useEdgeSwipeOpen, useSwipeDismiss } from './useSwipeDismiss';
 import {
+  isTouchPreviewDevice,
   SessionPreviewContext,
   SessionPreviewHost,
   useSessionPreview,
@@ -169,16 +170,18 @@ function SessionMenu({
           >
             Inspect
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              onOpenChange(false);
-              onPreview(trigger.current);
-            }}
-          >
-            Preview
-          </button>
+          {isTouchPreviewDevice() && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onOpenChange(false);
+                onPreview(trigger.current);
+              }}
+            >
+              Preview
+            </button>
+          )}
           {store.projectsEnabled.value && !session.projectId && (
             <button
               type="button"

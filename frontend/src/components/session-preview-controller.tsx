@@ -11,6 +11,10 @@ const SWITCH_OR_FOCUS_MS = 100;
 // A short grace period bridges the gap between the sidebar and the card.
 export const PREVIEW_LEAVE_GRACE_MS = 300;
 
+export function isTouchPreviewDevice(): boolean {
+  return window.matchMedia('(hover: none), (pointer: coarse)').matches;
+}
+
 export type SessionPreviewMode = 'hover' | 'modal';
 interface Preview {
   session: Session;
