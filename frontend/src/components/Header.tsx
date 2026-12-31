@@ -13,6 +13,44 @@ const ActivityMeter = lazyComponent(() =>
   import('./ActivityMeter').then((module) => module.ActivityMeter).catch(() => () => null),
 );
 
+/** Always 30×3px, so the header holds still whatever the step count. */
+function PlanStrip({ position, total }: { position: number; total: number }) {
+  // More than ten segments would blur together, so a longer plan fills one bar in proportion.
+  const segmented = total <= 10;
+  const count = segmented ? Math.max(1, total) : 1;
+  const gap = count <= 5 ? 2 : 1;
+  const width = (30 + gap) / count - gap;
+  return (
+    <svg
+      class="plan-toggle-progress"
+      width="30"
+      height="3"
+      viewBox="0 0 30 3"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {Array.from({ length: count }, (_, index) => (
+        <rect
+          key={index}
+          class={segmented && index < position ? 'plan-toggle-progress-fill' : undefined}
+          x={index * (width + gap)}
+          width={width}
+          height="3"
+          rx={Math.min(1.5, width / 2)}
+        />
+      ))}
+      {!segmented && (
+        <rect
+          class="plan-toggle-progress-fill"
+          width={(30 * position) / total}
+          height="3"
+          rx="1.5"
+        />
+      )}
+    </svg>
+  );
+}
+
 export function Header() {
   const store = useStore();
   const header = useRef<HTMLElement>(null);
@@ -55,6 +93,7 @@ export function Header() {
   const planStatus = currentPlanSummary.complete
     ? `All ${currentPlanSummary.total} steps complete`
     : `Step ${currentPlanSummary.position} of ${currentPlanSummary.total}, ${currentPlanSummary.completed} of ${currentPlanSummary.total} complete`;
+  const planTitle = [planStatus, currentPlanSummary.activeStep].filter(Boolean).join('\n');
   return (
     <header ref={header} class="main-header" tabIndex={-1}>
       <div class="header-title-row">
@@ -115,7 +154,7 @@ export function Header() {
                   aria-expanded={store.planVisible.value}
                   aria-controls="planSurface"
                   aria-label={`${store.planVisible.value ? 'Close' : 'Open'} current plan. ${planStatus}`}
-                  title={planStatus}
+                  title={planTitle}
                   onClick={() => {
                     if (store.planVisible.value) store.closePlan();
                     else store.openPlan();
@@ -126,9 +165,10 @@ export function Header() {
                   ) : (
                     <>
                       <span class="plan-toggle-word">Plan</span>
-                      <span class="plan-toggle-progress">
-                        {currentPlanSummary.position}/{currentPlanSummary.total}
-                      </span>
+                      <PlanStrip
+                        position={currentPlanSummary.position}
+                        total={currentPlanSummary.total}
+                      />
                     </>
                   )}
                 </button>

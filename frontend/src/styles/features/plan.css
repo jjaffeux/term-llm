@@ -16,13 +16,16 @@
 }
 
 .plan-toggle {
-  position: relative;
-  gap: 0.28rem;
-  font-variant-numeric: tabular-nums;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .plan-toggle-progress {
-  font-weight: 800;
+  fill: var(--border-strong);
+}
+
+.plan-toggle-progress-fill {
+  fill: var(--accent-green);
 }
 
 .plan-toggle-check {

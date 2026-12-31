@@ -998,7 +998,8 @@ test('breadcrumb header preserves desktop height and fixed phone rows with every
   await expect(project).toBeVisible();
   await expect(page.getByRole('button', { name: 'Worktree header-title' })).toBeVisible();
   await expect(page.getByRole('button', { name: '3 paths' })).toBeVisible();
-  await expect(page.locator('#planToggleBtn')).toBeVisible();
+  const planToggle = page.locator('#planToggleBtn');
+  await expect(planToggle).toBeVisible();
   const composer = page.getByRole('textbox', { name: 'Message' });
   await composer.fill('/shell');
   await composer.press('Enter');
@@ -1029,6 +1030,10 @@ test('breadcrumb header preserves desktop height and fixed phone rows with every
       await project.locator('span').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     ).toBe(true);
     if (width < 768) {
+      await expect(planToggle).toHaveCSS('width', '44px');
+      expect(
+        (await planToggle.getByText('Plan', { exact: true }).boundingBox())!.width,
+      ).toBeGreaterThan(1);
       const title = await page.locator('.header-title-context').boundingBox();
       const controls = await page.locator('.header-controls-row').boundingBox();
       expect(title!.y).toBeGreaterThanOrEqual(controls!.y + controls!.height);

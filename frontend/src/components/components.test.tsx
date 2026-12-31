@@ -1493,11 +1493,18 @@ describe('Preact-owned chat surfaces', () => {
     );
 
     const toggle = screen.getByRole('button', { name: /Open current plan/ });
-    expect(toggle).toHaveTextContent('Plan2/3');
-    expect(toggle).toHaveAccessibleName(/Step 2 of 3, 1 of 3 complete/);
+    expect(toggle).toHaveTextContent(/^Plan$/);
+    expect(toggle).toHaveAccessibleName('Open current plan. Step 2 of 3, 1 of 3 complete');
+    expect(toggle).toHaveAttribute(
+      'title',
+      'Step 2 of 3, 1 of 3 complete\nPolish the responsive surface',
+    );
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
     await userEvent.click(toggle);
     expect(store.planVisible.value).toBe(true);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAccessibleName('Close current plan. Step 2 of 3, 1 of 3 complete');
     expect(toggle).toHaveAttribute('aria-controls', 'planSurface');
     expect(screen.getByRole('complementary', { name: 'Current plan' })).toBeInTheDocument();
     expect(screen.getByText('Step 2 of 3')).toBeInTheDocument();
@@ -1531,6 +1538,48 @@ describe('Preact-owned chat surfaces', () => {
     expect(toggle.querySelector('.plan-toggle-word')).toBeNull();
     expect(toggle.querySelector('.plan-toggle-progress')).toBeNull();
   });
+
+  it.each([
+    { position: 0, total: 0 },
+    { position: 1, total: 1 },
+    { position: 3, total: 5 },
+    { position: 6, total: 10 },
+    { position: 7, total: 11 },
+    { position: 12, total: 20 },
+  ])(
+    'shows the current step $position of $total on a fixed-size plan strip',
+    ({ position, total }) => {
+      const store = createStore();
+      store.currentPlan.value = {
+        plan: Array.from({ length: total }, (_, index) => ({
+          step: `Step ${index + 1}`,
+          status:
+            index < position - 1 ? 'completed' : index === position - 1 ? 'in_progress' : 'pending',
+        })),
+      };
+      render(
+        <StoreContext.Provider value={store}>
+          <Header />
+        </StoreContext.Provider>,
+      );
+
+      const toggle = screen.getByRole('button', { name: /^Open current plan/ });
+      const strip = toggle.querySelector('svg.plan-toggle-progress')!;
+      expect(strip).toHaveAttribute('width', '30');
+      expect(strip).toHaveAttribute('height', '3');
+      expect(strip).toHaveAttribute('aria-hidden', 'true');
+      const bars = strip.querySelectorAll('rect');
+      const filled = strip.querySelectorAll('.plan-toggle-progress-fill');
+      if (total <= 10) {
+        expect(bars).toHaveLength(Math.max(1, total));
+        expect([...filled]).toEqual([...bars].slice(0, position));
+      } else {
+        expect(bars).toHaveLength(2);
+        expect(filled).toHaveLength(1);
+        expect(Number(filled[0].getAttribute('width'))).toBeCloseTo((30 * position) / total);
+      }
+    },
+  );
 
   it('presents every plan step in a dismissible modal sheet on mobile', async () => {
     vi.mocked(window.matchMedia).mockReturnValue({

@@ -700,13 +700,10 @@ a.message-file:focus-visible {
     max-width: none;
   }
 
-  .plan-toggle-word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  /* The label and strip fit a bare touch target, so narrow phones spend no width on padding. */
+  .plan-toggle:not(.complete) {
+    min-width: 44px;
+    padding-inline: 0;
   }
 
   .main-header {
