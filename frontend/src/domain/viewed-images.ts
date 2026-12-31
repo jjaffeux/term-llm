@@ -1,21 +1,16 @@
 import type { ToolCall } from './types';
 
-export interface ViewedImage {
-  tool: ToolCall;
-  url: string;
-}
-
 export interface ToolSegment {
   tools: ToolCall[];
-  images: ViewedImage[];
+  images: string[];
 }
 
-function viewedImages(tool: ToolCall): ViewedImage[] {
+function viewedImages(tool: ToolCall): string[] {
   if (tool.name !== 'view_image' || tool.parentToolCallId) return [];
   const ordered = (tool.contentParts || []).flatMap((part) =>
     part.type === 'image' && part.url ? [part.url] : [],
   );
-  return (ordered.length ? ordered : tool.images || []).map((url) => ({ tool, url }));
+  return ordered.length ? ordered : tool.images || [];
 }
 
 export function withoutViewedImages(tool: ToolCall): ToolCall {

@@ -1,35 +1,20 @@
-import type { ViewedImage } from '../domain/viewed-images';
+import { GalleryImages, type GalleryImagesProps } from './GalleryImages';
 import { lazyComponent } from './lazyComponent';
-import { ToolImages } from './ToolImages';
 
-interface ViewedImagesProps {
-  images: ViewedImage[];
-}
-
-function LargeImages({ images }: ViewedImagesProps) {
-  return (
-    <>
-      {images.map(({ tool, url }, index) => (
-        <ToolImages key={`${tool.id}:${index}`} tool={tool} images={[url]} />
-      ))}
-    </>
-  );
-}
-
-const Thumbnails = lazyComponent<ViewedImagesProps>(
+const Thumbnails = lazyComponent<GalleryImagesProps>(
   () =>
     import('./ViewedImageCarousel')
       .then((module) => module.ViewedImageCarousel)
-      .catch(() => LargeImages),
+      .catch(() => GalleryImages),
   <div class="tool-viewed-images-pending" />,
 );
 
-export function ViewedImages({ images }: ViewedImagesProps) {
+export function ViewedImages({ images }: { images: string[] }) {
   if (!images.length) return null;
-  const Images = images.length === 1 ? LargeImages : Thumbnails;
+  const Images = images.length === 1 ? GalleryImages : Thumbnails;
   return (
     <div class="tool-viewed-images">
-      <Images images={images} />
+      <Images images={images} name="view_image output" />
     </div>
   );
 }

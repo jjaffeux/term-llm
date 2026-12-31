@@ -39,7 +39,7 @@ import {
   publishedMediaURL,
 } from './transcript-media';
 import { lazyComponent } from './lazyComponent';
-import { ToolImages } from './ToolImages';
+import { GalleryImage, GalleryImages } from './GalleryImages';
 import { ViewedImages } from './ViewedImages';
 import { toolSegments } from '../domain/viewed-images';
 import { Icon, type IconName } from './Icon';
@@ -242,6 +242,25 @@ export function OrderedToolOutput({ tool }: { tool: ToolCall }) {
         ) : null,
       )}
     </div>
+  );
+}
+
+function ToolImages({
+  tool,
+  images = tool.images,
+  label,
+}: {
+  tool: ToolCall;
+  images?: string[];
+  label?: string;
+}) {
+  if (!images?.length) return null;
+  return (
+    <GalleryImages
+      images={images}
+      name={label || `${tool.name} output`}
+      markable={tool.status === 'done'}
+    />
   );
 }
 
@@ -845,22 +864,12 @@ function MessageAttachment({ attachment }: { attachment: Attachment }) {
   if (attachment.reference || attachment.downloadURL || !src) return file;
   if (attachment.type.startsWith('image/'))
     return (
-      <button
-        class="message-image-button"
-        type="button"
-        ref={(node) => gallerySource(node, src, 'image', attachment.name)}
-        onClick={() => {
-          openMediaGallery(store, src, 'image');
-        }}
-      >
-        <img
-          src={src}
-          alt={attachment.name}
-          width={attachment.width}
-          height={attachment.height}
-          loading="lazy"
-        />
-      </button>
+      <GalleryImage
+        url={src}
+        name={attachment.name}
+        width={attachment.width}
+        height={attachment.height}
+      />
     );
   if (attachment.type.startsWith('video/'))
     return (
